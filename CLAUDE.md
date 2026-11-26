@@ -45,10 +45,10 @@ Swagger: `http://localhost:8080/swagger-ui.html`. 보안이 켜진 상태의 변
 
 ## 지금 상태 (2026-11-27)
 
-- 서버 변경이 **커밋되지 않은 채** 있다: 404/403 수정, 진화 재료 순서·잠금 제외, 레어→에픽 지정 검, 강화 보조 재료(`supportWeapons`), 분해 API. 내용은 `SERVER_CHANGES.md`. `./gradlew test` 64개 전부 통과(2026-11-27, `TransitionServerChangesTests` 포함).
+- 2026-11-27 `dev`에 커밋·푸시함: 404/403 수정, 진화 재료 순서·잠금 제외, 레어→에픽 지정 검, 강화 보조 재료(`supportWeapons`), 분해 API. 내용은 `SERVER_CHANGES.md`. `./gradlew test` 64개 전부 통과(2026-11-27, `TransitionServerChangesTests` 포함).
 - 픽셀 그림은 전부 완성(424장: 검, 아이콘, UI, 적·보스, 배경, 시설, 이펙트, 앱 아이콘·스플래시). 남은 것은 효과음·배경음·글꼴(갈무리). 목록: `.docs/unity-transition/art/ASSET_LIST.md`
 - 움직임 규칙: `.docs/unity-transition/art/ANIMATION.md`. 작은 적은 프레임(`EnemyAnimator`), 보스는 부품 컷아웃(`BossPuppet` + rig JSON), 검은 코드 트윈, 배경은 겹 레이어(`ParallaxLayer`). 샘플: 곡괭이 해골, 화묵, 채석장·대숲 디테일 배경. 나머지는 샘플 확인 후 진행
-- Unity 프로젝트: `~/Documents/sword-forge-unity` (Unity 6000.3.29f1 LTS, Universal 2D, git init만 하고 커밋 전). `ApiClient`로 세이브 불러오기·강화 1회를 실제 서버와 확인함(2026-11-27, 씬 `Assets/Scenes/EnhanceProbe.unity`).
+- Unity 프로젝트: `~/Documents/sword-forge-unity` (Unity 6000.3.29f1 LTS, Universal 2D, 비공개 저장소 `github.com/kjungit/sword-forge-unity`). `ApiClient`로 세이브 불러오기·강화 1회를 실제 서버와 확인함(2026-11-27, 씬 `Assets/Scenes/EnhanceProbe.unity`).
 - 이 맥에서는 8080·8081을 다른 프로젝트가 쓴다. 유니티 개발용 서버는 8082 + 별도 H2(`.local/sword_forge_unity_dev`)로 띄운다 (`.env`의 `SERVER_PORT`가 스크립트 인자를 덮어씀).
 
 ## 다음 작업 순서
