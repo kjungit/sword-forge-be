@@ -30,7 +30,8 @@ public class EnhanceApiController {
                 request.userId(),
                 request.weaponId(),
                 request.useProtection(),
-                request.rateBoostItemId()
+                request.rateBoostItemId(),
+                request.supportWeapons()
         ));
     }
 
@@ -38,7 +39,14 @@ public class EnhanceApiController {
     public ApiResponse<EnhanceAttemptResponse> attempt(@Valid @RequestBody EnhanceAttemptRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
         return ApiResponse.ok(EnhanceAttemptResponse.from(
-                enhanceService.attempt(request.userId(), request.weaponId(), request.useProtection(), request.rateBoostItemId())
+                enhanceService.attempt(
+                        request.userId(),
+                        request.weaponId(),
+                        request.useProtection(),
+                        request.rateBoostItemId(),
+                        request.supportWeapons(),
+                        null
+                )
         ));
     }
 }

@@ -26,7 +26,9 @@ public record EnhanceAttemptResponse(
         String pityKey,
         int pityStackBefore,
         int pityStackAfter,
-        double pityBonus
+        double pityBonus,
+        Map<String, Integer> supportWeapons,
+        double supportBonus
 ) {
     public static EnhanceAttemptResponse from(EnhanceService.EnhanceResult result) {
         EnhanceOutcome outcome = result.outcome();
@@ -51,7 +53,9 @@ public record EnhanceAttemptResponse(
                 result.pityKey(),
                 result.pityStackBefore(),
                 result.pityStackAfter(),
-                result.pityBonus()
+                result.pityBonus(),
+                result.supportWeapons(),
+                result.supportBonus()
         );
     }
 }

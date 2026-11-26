@@ -60,6 +60,21 @@ public class FailureRewardService {
         return Map.copyOf(rewards);
     }
 
+    /** Deterministic yield used by dismantling: the maximum of every reward range in the group. */
+    public Map<String, Integer> maxRewards(String groupId) {
+        FailureRewardDefinition definition = rewardByGroup.get(groupId);
+        if (definition == null) {
+            throw new IllegalArgumentException("unknown reward group id: " + groupId);
+        }
+        Map<String, Integer> rewards = new LinkedHashMap<>();
+        for (RewardRange rewardRange : definition.rewards()) {
+            if (rewardRange.maxAmount() > 0) {
+                rewards.merge(rewardRange.materialId(), rewardRange.maxAmount(), Integer::sum);
+            }
+        }
+        return Map.copyOf(rewards);
+    }
+
     private int randomBetween(int min, int max) {
         if (min > max) {
             throw new IllegalArgumentException("min must be <= max");

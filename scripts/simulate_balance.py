@@ -182,6 +182,16 @@ def consume_weapon_requirement(
     current_weapon_id: str,
     weapons_by_id: Dict[str, Weapon],
 ) -> None:
+    """Mirror of EvolutionService.consumeWeaponRequirement.
+
+    One copy of the current weapon is reserved first so material requirements cannot eat it,
+    and `<id>_or_higher` requirements take the lowest qualifying stage first.
+    (The simulator has no locked weapons, so the server's locked-weapon rule is a no-op here.)
+    """
+    if inventory.get(current_weapon_id, 0) <= 0:
+        raise ValueError(f"current weapon is not in inventory: {current_weapon_id}")
+    remove_exact(inventory, current_weapon_id, 1)
+
     for requirement_id, amount in required_weapons.items():
         if requirement_id.endswith("_or_higher"):
             base_id = requirement_id[: -len("_or_higher")]
@@ -193,7 +203,6 @@ def consume_weapon_requirement(
                     if weapon.grade == base_weapon.grade and weapon.stage >= base_weapon.stage
                 ),
                 key=lambda weapon: weapon.stage,
-                reverse=True,
             )
             remaining = amount
             for candidate in candidates:
@@ -216,9 +225,6 @@ def consume_weapon_requirement(
                 raise ValueError("invalid evolution requirement count for current weapon")
         if next_amount > 0:
             remove_exact(inventory, requirement_id, next_amount)
-
-    if inventory.get(current_weapon_id, 0) > 0:
-        remove_exact(inventory, current_weapon_id, 1)
 
 
 def remove_exact(inventory: Counter, weapon_id: str, amount: int) -> None:

@@ -12,9 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class EvolutionService {
@@ -51,7 +53,12 @@ public class EvolutionService {
 
         Map<String, Integer> updatedMaterials = deductMaterials(currentSave.materials(), requirement.requiredMaterials());
         Map<String, Integer> updatedInventory = new LinkedHashMap<>(currentSave.weaponInventory());
-        consumeWeaponRequirement(updatedInventory, requirement.requiredWeapons(), currentSave.currentWeaponId());
+        consumeWeaponRequirement(
+                updatedInventory,
+                requirement.requiredWeapons(),
+                currentSave.currentWeaponId(),
+                currentSave.lockedWeaponIds()
+        );
         updatedInventory = playerSaveService.addWeaponCount(updatedInventory, target.id(), 1);
         updatedInventory = playerSaveService.ensureStarterWeapon(updatedInventory);
 
@@ -118,39 +125,68 @@ public class EvolutionService {
         return Map.copyOf(negated);
     }
 
-    private void consumeWeaponRequirement(Map<String, Integer> inventory, Map<String, Integer> requiredWeapons, String currentWeaponId) {
+    /**
+     * Consumes the weapons an evolution needs.
+     * <ul>
+     *   <li>One copy of the current (equipped) weapon is always reserved and consumed last.</li>
+     *   <li>Locked weapon ids are never used as extra materials.</li>
+     *   <li>{@code <id>_or_higher} requirements take the lowest qualifying stage first, so the
+     *       player's best stored swords are spent last.</li>
+     * </ul>
+     */
+    private void consumeWeaponRequirement(
+            Map<String, Integer> inventory,
+            Map<String, Integer> requiredWeapons,
+            String currentWeaponId,
+            List<String> lockedWeaponIds
+    ) {
+        Set<String> locked = lockedWeaponIds == null ? Set.of() : Set.copyOf(lockedWeaponIds);
+        if (inventory.getOrDefault(currentWeaponId, 0) <= 0) {
+            throw new IllegalArgumentException("current weapon is not in inventory: " + currentWeaponId);
+        }
+        // Reserve the copy being evolved so material requirements cannot consume it.
+        removeExact(inventory, currentWeaponId, 1);
+
         for (Map.Entry<String, Integer> requirement : requiredWeapons.entrySet()) {
             String requirementId = requirement.getKey();
             int amount = requirement.getValue();
             if (requirementId.endsWith("_or_higher")) {
-                consumeRangeRequirement(inventory, requirementId, amount);
+                consumeRangeRequirement(inventory, requirementId, amount, locked);
                 continue;
             }
             if (requirementId.equals(currentWeaponId)) {
+                // The reserved copy satisfies one unit of this requirement.
                 amount -= 1;
                 if (amount < 0) {
                     throw new IllegalArgumentException("invalid evolution requirement count for current weapon");
                 }
             }
-            if (amount > 0) {
-                int current = inventory.getOrDefault(requirementId, 0);
-                if (current < amount) {
-                    throw new IllegalArgumentException("not enough weapons: " + requirementId);
-                }
-                removeExact(inventory, requirementId, amount);
+            if (amount <= 0) {
+                continue;
             }
-        }
-        if (inventory.getOrDefault(currentWeaponId, 0) > 0) {
-            removeExact(inventory, currentWeaponId, 1);
+            if (locked.contains(requirementId)) {
+                throw new IllegalArgumentException("locked weapon cannot be used as evolution material: " + requirementId);
+            }
+            int current = inventory.getOrDefault(requirementId, 0);
+            if (current < amount) {
+                throw new IllegalArgumentException("not enough weapons: " + requirementId);
+            }
+            removeExact(inventory, requirementId, amount);
         }
     }
 
-    private void consumeRangeRequirement(Map<String, Integer> inventory, String requirementId, int amount) {
+    private void consumeRangeRequirement(
+            Map<String, Integer> inventory,
+            String requirementId,
+            int amount,
+            Set<String> locked
+    ) {
         String baseId = requirementId.substring(0, requirementId.length() - "_or_higher".length());
         WeaponDefinition baseWeapon = weaponCatalogService.findById(baseId);
         List<WeaponDefinition> candidates = weaponCatalogService.findAll().stream()
                 .filter(weapon -> weapon.grade() == baseWeapon.grade() && weapon.stage() >= baseWeapon.stage())
-                .sorted((a, b) -> Integer.compare(b.stage(), a.stage()))
+                .filter(weapon -> !locked.contains(weapon.id()))
+                .sorted(Comparator.comparingInt(WeaponDefinition::stage))
                 .toList();
 
         int remaining = amount;
@@ -166,7 +202,7 @@ public class EvolutionService {
                 return;
             }
         }
-        throw new IllegalArgumentException("not enough range weapons for: " + requirementId);
+        throw new IllegalArgumentException("not enough unlocked weapons for: " + requirementId);
     }
 
     private void removeExact(Map<String, Integer> inventory, String weaponId, int amount) {

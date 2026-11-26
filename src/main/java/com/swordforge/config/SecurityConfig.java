@@ -36,6 +36,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/health",
                                 "/api/v1/security/csrf",
+                                // Spring forwards rejected requests (e.g. CSRF 403) to /error.
+                                // Keeping it public preserves the original status instead of turning it into 401.
+                                "/error",
                                 "/actuator/health",
                                 "/actuator/info",
                                 "/v3/api-docs/**",

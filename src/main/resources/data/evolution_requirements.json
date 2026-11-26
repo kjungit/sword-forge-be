@@ -3,7 +3,8 @@
     "fromWeaponId": "normal_10",
     "toGrade": "rare",
     "requiredWeapons": {
-      "normal_10": 1
+      "normal_10": 1,
+      "normal_05_or_higher": 2
     },
     "requiredMaterials": {
       "evolution_fixed_stone": 1,
@@ -14,7 +15,9 @@
     "fromWeaponId": "rare_08",
     "toGrade": "epic",
     "requiredWeapons": {
-      "rare_08": 1
+      "rare_08": 1,
+      "rare_05": 1,
+      "rare_06": 1
     },
     "requiredMaterials": {
       "evolution_fixed_stone": 1,
@@ -25,7 +28,8 @@
     "fromWeaponId": "epic_05",
     "toGrade": "legendary",
     "requiredWeapons": {
-      "epic_05": 1
+      "epic_05": 1,
+      "epic_04": 1
     },
     "requiredMaterials": {
       "black_jade_heart": 1,

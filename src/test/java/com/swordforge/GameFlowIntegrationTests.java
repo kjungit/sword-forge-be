@@ -870,8 +870,10 @@ class GameFlowIntegrationTests {
                         "evolution_fixed_stone", 2
                 ),
                 Map.of(),
-                Map.of("normal_01", 1, "normal_10", 1),
-                List.of("normal_01", "normal_10"),
+                // normal -> rare now also needs two "normal stage 5 or higher" swords.
+                Map.of("normal_01", 1, "normal_05", 1, "normal_07", 1, "normal_10", 1),
+                List.of(),
+                List.of("normal_01", "normal_05", "normal_07", "normal_10"),
                 List.of("normal_01", "normal_10"),
                 List.of("normal_01", "normal_10"),
                 "normal_10",
@@ -885,5 +887,7 @@ class GameFlowIntegrationTests {
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals("rare_01", updated.currentWeaponId());
         Assertions.assertTrue(updated.weaponInventory().containsKey("rare_01"));
+        Assertions.assertFalse(updated.weaponInventory().containsKey("normal_05"));
+        Assertions.assertFalse(updated.weaponInventory().containsKey("normal_07"));
     }
 }
