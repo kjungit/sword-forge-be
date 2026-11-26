@@ -41,10 +41,10 @@
 
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
-- Frontend handoff: `docs/FRONTEND_HANDOFF.md`
-- Local testing guide: `docs/LOCAL_TESTING.md`
-- GitHub Actions guide: `docs/GITHUB_ACTIONS.md`
-- GitHub Actions guide Korean: `docs/GITHUB_ACTIONS_KO.md`
+- Frontend handoff: `.docs/FRONTEND_HANDOFF.md`
+- Local testing guide: `.docs/LOCAL_TESTING.md`
+- GitHub Actions guide: `.docs/GITHUB_ACTIONS.md`
+- GitHub Actions guide Korean: `.docs/GITHUB_ACTIONS_KO.md`
 
 ## Runtime security
 
@@ -85,7 +85,7 @@ Stop the local server:
 ./scripts/local_server_stop.sh
 ```
 
-For Docker/Postgres mode and deployment preflight checks, see `docs/LOCAL_TESTING.md`.
+For Docker/Postgres mode and deployment preflight checks, see `.docs/LOCAL_TESTING.md`.
 
 ## GitHub Actions
 
@@ -108,12 +108,12 @@ Without it, dependency review is advisory and the PR checklist still posts.
 
 - `src/main/java`: application source
 - `src/main/resources`: config and migrations
-- `docs`: design and API notes
+- `.docs`: design and API notes (local only, git-ignored)
 - `scripts`: utility scripts
 - `data`: game balancing data drafts
 - `schemas`: JSON schema drafts
-- `docs/PROJECT_OVERVIEW.md`: project and branch policy summary
-- `docs/PROBABILITY_RESEARCH.md`: probability/random reward research notes
+- `.docs/PROJECT_OVERVIEW.md`: project and branch policy summary
+- `.docs/PROBABILITY_RESEARCH.md`: probability/random reward research notes
 
 ## Next steps
 
