@@ -56,8 +56,17 @@ public class ShopApiController {
     @PostMapping("/sell")
     public ApiResponse<WeaponSaleResponse> sell(@Valid @RequestBody WeaponSaleRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
+        if (request.instanceIds() != null && !request.instanceIds().isEmpty()) {
+            return ApiResponse.ok(WeaponSaleResponse.from(
+                    weaponPurchaseService.sellInstances(request.userId(), request.instanceIds())
+            ));
+        }
+        if (request.weaponId() == null || request.weaponId().isBlank()) {
+            throw new IllegalArgumentException("instanceIds or weaponId is required");
+        }
+        int amount = request.amount() == null ? 1 : request.amount();
         return ApiResponse.ok(WeaponSaleResponse.from(
-                weaponPurchaseService.sell(request.userId(), request.weaponId(), request.amount())
+                weaponPurchaseService.sell(request.userId(), request.weaponId(), amount)
         ));
     }
 }

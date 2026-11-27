@@ -1,0 +1,434 @@
+[
+  {
+    "id": "jade",
+    "nameKo": "흑옥",
+    "nameEn": "Black Jade",
+    "unlockItemId": null,
+    "gateLineage": "ember",
+    "swords": {
+      "normal_01": {
+        "nameKo": "돌조각 몽둥이",
+        "nameEn": "Stone-Shard Club",
+        "description": "회색 돌조각 여럿을 나무 자루에 가죽끈으로 묶은 둔기. 돌 틈에 희미한 청록 빛"
+      },
+      "normal_02": {
+        "nameKo": "탄화된 송곳",
+        "nameEn": "Carbonized Awl",
+        "description": "불에 그을려 검게 탄 가늘고 긴 쇠송곳. 끝만 날카롭게 빛나고 헝겊 감은 손잡이"
+      },
+      "normal_03": {
+        "nameKo": "녹슨 칼날편",
+        "nameEn": "Rustblade Shard",
+        "description": "부러진 칼날 세 조각을 철사로 이어 붙인 검. 붉은 녹과 이음매가 드러남"
+      },
+      "normal_04": {
+        "nameKo": "비틀린 척추목검",
+        "nameEn": "Twisted Spine Sword",
+        "description": "척추뼈처럼 마디진 굽은 나무 목검. 마디마다 작은 흑옥 알갱이"
+      },
+      "normal_05": {
+        "nameKo": "깨진 손잡이 검",
+        "nameEn": "Broken-Hilt Sword",
+        "description": "평범한 철검. 손잡이가 여러 번 부서져 붕대와 쇠띠로 덧댐 흔적"
+      },
+      "normal_06": {
+        "nameKo": "그을린 뼛대검",
+        "nameEn": "Sootbone Sword",
+        "description": "짐승 뼈를 심으로 철편을 덧댄 검. 그을음이 묻고 뼈와 쇠가 어색하게 어울림"
+      },
+      "normal_07": {
+        "nameKo": "원한의 쐐기검",
+        "nameEn": "Grudge Wedge",
+        "description": "짧고 두꺼운 쐐기형 검. 칼등에 원한 문양이 새겨지고 검붉은 녹이 번짐"
+      },
+      "normal_08": {
+        "nameKo": "검은 가시봉",
+        "nameEn": "Black Thorn Rod",
+        "description": "가시가 돋은 검은 쇠봉. 끝부분만 칼날이고 가시 끝에 청록 빛"
+      },
+      "normal_09": {
+        "nameKo": "탄흔 장검",
+        "nameEn": "Scorched Longsword",
+        "description": "불에 타고 식은 줄무늬가 물결처럼 남은 장검"
+      },
+      "normal_10": {
+        "nameKo": "봉인 직전의 검",
+        "nameEn": "Sword Before Seal",
+        "description": "봉인 부적 띠가 감긴 장검. 띠 틈으로 청록 기운이 새어 나와 불안정해 보임"
+      },
+      "rare_01": {
+        "nameKo": "흑옥 비수",
+        "nameEn": "Black-Jade Dagger",
+        "description": "칼날 전체가 검푸른 흑옥인 짧은 비수. 유리 같은 광택과 은빛 손잡이"
+      },
+      "rare_02": {
+        "nameKo": "청흑 저주검",
+        "nameEn": "Blue-Black Cursed Sword",
+        "description": "검푸른 칼날 위로 저주 문양이 희미하게 떠오르고 청록 발광선이 흐름"
+      },
+      "rare_03": {
+        "nameKo": "원한의 척추검",
+        "nameEn": "Grudge Spine Sword",
+        "description": "척추처럼 마디진 굴곡 칼날. 마디마다 흑옥이 박히고 뼈 같은 손잡이"
+      },
+      "rare_04": {
+        "nameKo": "흑옥 파편도",
+        "nameEn": "Jade Shard Saber",
+        "description": "외날 도. 칼날 가장자리에 흑옥 조각이 톱니처럼 박힘"
+      },
+      "rare_05": {
+        "nameKo": "봉인된 갈고리검",
+        "nameEn": "Sealed Hook Sword",
+        "description": "끝이 갈고리로 휘어진 검. 봉인 사슬이 칼날에 감김"
+      },
+      "rare_06": {
+        "nameKo": "그림자 먹는 쌍날",
+        "nameEn": "Shadow-Eater Twin Blade",
+        "description": "손잡이 양쪽으로 칼날이 난 쌍날검. 검은 그림자 연기가 칼날로 빨려 들어감"
+      },
+      "rare_07": {
+        "nameKo": "심연의 쐐기",
+        "nameEn": "Abyssal Wedge",
+        "description": "넓고 무거운 쐐기형 대검. 칼날 가운데 뚫린 구멍으로 심연이 들여다보임"
+      },
+      "rare_08": {
+        "nameKo": "흑옥문 개문검",
+        "nameEn": "Jade Gate Opener",
+        "description": "흑옥 문 모양 장식이 달린 열쇠형 장검. 칼끝에서 문이 열리듯 빛이 새어 나옴"
+      },
+      "epic_01": {
+        "nameKo": "심연의 척추검",
+        "nameEn": "Abyss Spine Sword",
+        "description": "칼날 대신 떠 있는 척추뼈 마디들이 청록 기운으로 이어진 검"
+      },
+      "epic_02": {
+        "nameKo": "봉인 균열검",
+        "nameEn": "Seal-Crack Blade",
+        "description": "흑옥 칼날 전체에 금이 가 있고, 균열 사이로 보랏빛·청록 빛이 흘러나옴"
+      },
+      "epic_03": {
+        "nameKo": "검혼의 가시",
+        "nameEn": "Sword-Soul Thorn",
+        "description": "검 모양으로 응축된 가시 다발. 칼날 주위로 혼불이 가시처럼 솟음"
+      },
+      "epic_04": {
+        "nameKo": "흑옥 심장검",
+        "nameEn": "Black-Jade Heartblade",
+        "description": "칼날 중앙에 심장처럼 뛰는 흑옥 코어. 혈관 같은 발광선이 칼날로 퍼짐"
+      },
+      "epic_05": {
+        "nameKo": "심연의 문지기",
+        "nameEn": "Abyss Gatekeeper",
+        "description": "문짝처럼 넓은 대검. 표면에 닫힌 문 부조가 있고 가장자리에서 심연 안개가 피어오름"
+      },
+      "legendary_01": {
+        "nameKo": "멸겁의 검",
+        "nameEn": "Cataclysm Blade",
+        "description": "칼날이 부서진 별 조각처럼 떠 있는 검. 흑옥 조각 사이를 금빛 룬 고리가 묶음"
+      },
+      "legendary_02": {
+        "nameKo": "봉인된 별검",
+        "nameEn": "Sealed Star Sword",
+        "description": "응고된 별가루로 만든 반투명 칼날. 안에 별자리가 빛나고 봉인 띠가 감김"
+      },
+      "legendary_03": {
+        "nameKo": "흑천의 검",
+        "nameEn": "Black-Heaven Sword",
+        "description": "검은 하늘을 오려낸 듯 어두운 칼날. 테두리만 금빛이고 주위에 검은 깃털 입자가 날림"
+      },
+      "legendary_04": {
+        "nameKo": "태초 봉인검",
+        "nameEn": "Primordial Seal Sword",
+        "description": "거대한 흑옥 대검. 겹겹의 금빛 룬 고리가 회전하고 칼끝에서 봉인 문양이 펼쳐짐"
+      }
+    }
+  },
+  {
+    "id": "ember",
+    "nameKo": "적염",
+    "nameEn": "Crimson Ember",
+    "unlockItemId": "ember_seed",
+    "gateLineage": "thunder",
+    "swords": {
+      "normal_01": {
+        "nameKo": "그을린 부지깍이",
+        "nameEn": "Scorched Poker",
+        "description": "화로를 쑤시는 쇠꼬챙이. 끝이 숯처럼 타서 벌겋게 달아오름"
+      },
+      "normal_02": {
+        "nameKo": "잿불 단도",
+        "nameEn": "Ember Shiv",
+        "description": "짧은 무쇠 단도. 칼날에 잿불 같은 주황 점이 깜빡임"
+      },
+      "normal_03": {
+        "nameKo": "숯쇠 식칼",
+        "nameEn": "Charcoal Cleaver",
+        "description": "넓적한 식칼 형태. 숯처럼 검고 거친 표면에 날만 주황으로 달구어짐"
+      },
+      "normal_04": {
+        "nameKo": "풀무 손잡이 검",
+        "nameEn": "Bellows-Grip Blade",
+        "description": "손잡이가 작은 가죽 풀무로 된 검. 칼날 뿌리에서 불티가 튀"
+      },
+      "normal_05": {
+        "nameKo": "달군 쇠막대검",
+        "nameEn": "Red-Hot Bar Sword",
+        "description": "대장간 쇠막대를 대충 펴서 만든 검. 칼날 절반이 벌겋게 달구어짐"
+      },
+      "normal_06": {
+        "nameKo": "화로문 철검",
+        "nameEn": "Furnace-Door Sword",
+        "description": "화로 문 쇠창살을 녹여 만든 검. 칼날에 창살 무늬가 남고 틈새로 불빛이 새어 나옴"
+      },
+      "normal_07": {
+        "nameKo": "용재 파편도",
+        "nameEn": "Slag Shard Saber",
+        "description": "용광로 찌꺼기 덩어리를 깎은 외날 도. 울퉁불퉁한 검은 표면에 주황 균열"
+      },
+      "normal_08": {
+        "nameKo": "불티 송곳검",
+        "nameEn": "Sparkpoint Estoc",
+        "description": "가늘고 뼾족한 찌르기 검. 칼끝에 불티가 맺혀 있음"
+      },
+      "normal_09": {
+        "nameKo": "쇳물 장검",
+        "nameEn": "Molten Longsword",
+        "description": "쇳물이 굳다 만 듯 표면이 흘러내리는 장검. 주황 광택"
+      },
+      "normal_10": {
+        "nameKo": "불씨를 품은 검",
+        "nameEn": "Emberheart Sword",
+        "description": "칼날 가운데 유리 홈 안에 작은 불씨가 갇혀 있는 장검. 열기가 불안정하게 일렁임"
+      },
+      "rare_01": {
+        "nameKo": "적염 비수",
+        "nameEn": "Crimson Flame Dagger",
+        "description": "검붉은 금속 비수. 칼날 가장자리를 따라 불꽃선이 흐름"
+      },
+      "rare_02": {
+        "nameKo": "불꽃 갈퀴도",
+        "nameEn": "Flame Rake Saber",
+        "description": "칼등에 갈퀴 같은 돌기가 난 도. 돌기 끝마다 작은 불꽃"
+      },
+      "rare_03": {
+        "nameKo": "용암 맥검",
+        "nameEn": "Lava Vein Blade",
+        "description": "흑요석 칼날 안으로 용암 줄기가 혈관처럼 흐르는 검"
+      },
+      "rare_04": {
+        "nameKo": "화산재 쌍검",
+        "nameEn": "Ashfall Twinblade",
+        "description": "두 자루가 짝을 이룬 짧은 검. 화산재 회색 칼날 속에서 주황 불이 비침"
+      },
+      "rare_05": {
+        "nameKo": "주작 깃 검",
+        "nameEn": "Vermilion Feather Sword",
+        "description": "주작 깃털 장식이 손잡이에서 칼날로 이어지는 우아한 검. 붉은색과 금빛"
+      },
+      "rare_06": {
+        "nameKo": "열풍 반월도",
+        "nameEn": "Scorchwind Crescent",
+        "description": "반달 모양으로 크게 휘어진 도. 칼날 주위로 아지랑이가 피어오름"
+      },
+      "rare_07": {
+        "nameKo": "화룡 비늘검",
+        "nameEn": "Fire Drake Scale Sword",
+        "description": "붉은 용 비늘이 겹겹이 덮인 칼날. 비늘 틈으로 불빛이 새어 나옴"
+      },
+      "rare_08": {
+        "nameKo": "염옥문 개문검",
+        "nameEn": "Flame Prison Gate Opener",
+        "description": "불의 감옥 문을 여는 열쇠형 장검. 손잡이에 쇠창살 문 장식, 칼끝에 불길"
+      },
+      "epic_01": {
+        "nameKo": "업화의 검",
+        "nameEn": "Karmic Fire Blade",
+        "description": "칼날 전체가 검붉은 업화로 타오르는 검. 불길 속에 길상 문양이 떠오름"
+      },
+      "epic_02": {
+        "nameKo": "태양 흑점검",
+        "nameEn": "Sunspot Blade",
+        "description": "둥근 태양 원반 모양의 코등이. 칼날 중앙에 검은 흑점 무늬와 코로나 같은 빛"
+      },
+      "epic_03": {
+        "nameKo": "화산 심장검",
+        "nameEn": "Volcano Heart Sword",
+        "description": "칼날 중앙에 용암이 끓는 분화구 형태의 코어. 연기와 불티가 피어오름"
+      },
+      "epic_04": {
+        "nameKo": "불사조 날개검",
+        "nameEn": "Phoenix Wing Sword",
+        "description": "칼날이 펼친 불사조 날개처럼 깃 모양으로 갈라짐. 깃 끝마다 불꽃"
+      },
+      "epic_05": {
+        "nameKo": "염제의 대검",
+        "nameEn": "Flame Emperor Greatsword",
+        "description": "왕관 장식 코등이의 거대한 대검. 금과 적색, 칼날 위로 불의 왕관 오라"
+      },
+      "legendary_01": {
+        "nameKo": "겁화의 검",
+        "nameEn": "Kalpa Fire Sword",
+        "description": "세상을 태우는 불이 응축된 검. 칼날이 순수한 백열 불꽃이고 주위에 재가 흩날림"
+      },
+      "legendary_02": {
+        "nameKo": "천화 봉인검",
+        "nameEn": "Heavenfire Seal Sword",
+        "description": "하늘에서 내린 불을 가둔 검. 금빛 봉인 고리 안에 흰 불꽃 칼날"
+      },
+      "legendary_03": {
+        "nameKo": "태양을 삼킨 검",
+        "nameEn": "Sun-Devourer",
+        "description": "칼날 중앙에 작은 태양이 박혀 있고, 검은 테두리가 그 빛을 빨아들이는 형태"
+      },
+      "legendary_04": {
+        "nameKo": "원초 화염검",
+        "nameEn": "Primordial Flame Sword",
+        "description": "처음 태어난 불의 형상. 칼날이 계속 모양을 바꾸는 듯한 순백·주황 불꽃이고, 룬 고리 3겹이 도는"
+      }
+    }
+  },
+  {
+    "id": "thunder",
+    "nameKo": "청뢰",
+    "nameEn": "Azure Thunder",
+    "unlockItemId": "thunder_seed",
+    "gateLineage": "jade",
+    "swords": {
+      "normal_01": {
+        "nameKo": "피뢰침 막대",
+        "nameEn": "Lightning Rod Stick",
+        "description": "끝이 뼾족한 구리 피뢰침 막대. 끝에 작은 정전기 불꽃"
+      },
+      "normal_02": {
+        "nameKo": "정전기 바늘",
+        "nameEn": "Static Needle",
+        "description": "아주 가는 쇠바늘 검. 주위로 머리카락처럼 곤두선 정전기 선"
+      },
+      "normal_03": {
+        "nameKo": "구리선 감은 검",
+        "nameEn": "Copper-Wound Blade",
+        "description": "낡은 철검에 구리선을 칭칭 감은 검. 감긴 부분에서 파란 스파크가 튀"
+      },
+      "normal_04": {
+        "nameKo": "비바람 목검",
+        "nameEn": "Storm-Soaked Wooden Sword",
+        "description": "비에 젖어 검게 변한 목검. 물방울과 가는 번개 자국"
+      },
+      "normal_05": {
+        "nameKo": "벼락 맞은 나무검",
+        "nameEn": "Lightning-Struck Wood Sword",
+        "description": "벼락 맞은 대추나무로 깎은 검. 갈라진 결 사이로 백청 빛"
+      },
+      "normal_06": {
+        "nameKo": "먹구름 철검",
+        "nameEn": "Thundercloud Iron Sword",
+        "description": "먹구름 같은 회흑색 칼날. 칼날 위로 작은 구름이 맺힘"
+      },
+      "normal_07": {
+        "nameKo": "우레 쐐기",
+        "nameEn": "Thunder Wedge",
+        "description": "짧고 두꺼운 쐐기 칼날. 번개 모양 홈이 패여 있음"
+      },
+      "normal_08": {
+        "nameKo": "섬광 세검",
+        "nameEn": "Flash Rapier",
+        "description": "가늘고 긴 찌르기용 세검. 칼날이 섬광처럼 하얗게 빛남"
+      },
+      "normal_09": {
+        "nameKo": "폭풍 장검",
+        "nameEn": "Tempest Longsword",
+        "description": "칼날 주변으로 소용돌이 바람선이 감긴 장검"
+      },
+      "normal_10": {
+        "nameKo": "천둥을 부르는 검",
+        "nameEn": "Thundercaller",
+        "description": "칼끝이 두 갈래로 갈라진 장검. 칼끝 위에 번개가 맺혀 불안정하게 튀"
+      },
+      "rare_01": {
+        "nameKo": "청뢰 비수",
+        "nameEn": "Azure Thunder Dagger",
+        "description": "남색 금속 비수. 칼날 가장자리를 따라 백청 번개선"
+      },
+      "rare_02": {
+        "nameKo": "뇌운 갈고리검",
+        "nameEn": "Stormcloud Hook",
+        "description": "끝이 갈고리로 흈 검. 갈고리에 작은 뇌운이 걸려 있음"
+      },
+      "rare_03": {
+        "nameKo": "번개 사슬검",
+        "nameEn": "Chain Lightning Blade",
+        "description": "칼날 마디가 번개 사슬로 이어져 채찍처럼 휘는 검"
+      },
+      "rare_04": {
+        "nameKo": "폭우 쌍날",
+        "nameEn": "Downpour Twinblade",
+        "description": "양쪽에 칼날이 달린 쌍날검. 칼날에서 빗줄기 같은 빛이 떨어짐"
+      },
+      "rare_05": {
+        "nameKo": "뇌조 깃 검",
+        "nameEn": "Thunderbird Feather Sword",
+        "description": "뇌조 깃털 장식이 달린 검. 깃털이 번개로 빛나고 남색과 백청"
+      },
+      "rare_06": {
+        "nameKo": "하늘 균열도",
+        "nameEn": "Skyrend Saber",
+        "description": "외날 도. 칼날이 지나간 자리에 하늘이 갈라진 듯한 빛의 금이 남음"
+      },
+      "rare_07": {
+        "nameKo": "뇌룡 비늘검",
+        "nameEn": "Storm Drake Scale Sword",
+        "description": "푸른 용 비늘로 덮인 칼날. 비늘 사이로 번개가 흐름"
+      },
+      "rare_08": {
+        "nameKo": "천뢰문 개문검",
+        "nameEn": "Heaven Thunder Gate Opener",
+        "description": "구름 문 모양 장식의 열쇠형 장검. 칼끝에서 번개 문이 열림"
+      },
+      "epic_01": {
+        "nameKo": "뇌신의 검",
+        "nameEn": "Thunder God Blade",
+        "description": "칼날 둘레에 작은 북 여러 개가 떠서 도는 검. 북마다 백청 번개가 이어짐"
+      },
+      "epic_02": {
+        "nameKo": "폭풍의 눈 검",
+        "nameEn": "Eye of the Storm",
+        "description": "코등이에 고요한 둥근 빈자리가 있고, 칼날을 따라 폭풍이 소용돌이침"
+      },
+      "epic_03": {
+        "nameKo": "천둥 북 검",
+        "nameEn": "Thunderdrum Blade",
+        "description": "손잡이 끝에 북 모양 장식. 칼날에 음파 같은 동심원 무늬가 빛남"
+      },
+      "epic_04": {
+        "nameKo": "구천 뇌정검",
+        "nameEn": "Ninefold Heaven Lightning Sword",
+        "description": "아홉 갈래 번개가 꼬여 칼날을 이룬 검. 갈래마다 밝기가 다름"
+      },
+      "epic_05": {
+        "nameKo": "뇌제의 대검",
+        "nameEn": "Thunder Emperor Greatsword",
+        "description": "구름 왕관 장식의 거대한 대검. 칼날 전체에 번개가 엉힘"
+      },
+      "legendary_01": {
+        "nameKo": "멸천 뇌검",
+        "nameEn": "Heaven-Ending Thunder Sword",
+        "description": "하늘을 끝내는 번개가 응축된 순백 칼날. 주위로 검은 구름 파편이 날림"
+      },
+      "legendary_02": {
+        "nameKo": "봉인된 번개검",
+        "nameEn": "Sealed Lightning Sword",
+        "description": "투명한 결정 칼날 안에 번개가 갇혀 움직임. 금빛 봉인 고리가 감쌌"
+      },
+      "legendary_03": {
+        "nameKo": "하늘을 가른 검",
+        "nameEn": "Sky-Cleaver",
+        "description": "칼날이 지나간 자리에 하늘 틈이 남는 형상. 칼날 뒤로 별빛 균열이 이어짐"
+      },
+      "legendary_04": {
+        "nameKo": "원초 뇌광검",
+        "nameEn": "Primordial Lightning Sword",
+        "description": "최초의 번개. 칼날이 순수한 빛이고, 3겹 룬 고리 주위로 번개 입자가 폭풍처럼 도는"
+      }
+    }
+  }
+]

@@ -307,9 +307,10 @@ def cross_validate() -> list[str]:
     for weapon in weapons:
         max_stage_by_grade[weapon["grade"]] = max(max_stage_by_grade.get(weapon["grade"], 0), weapon["stage"])
     for row in evolution_requirements:
-        from_weapon_id = row["fromWeaponId"]
+        # Slot-keyed template: {lineage}/{gate} are filled in by EvolutionRequirementService.
+        from_weapon_id = row["fromSlotId"]
         if from_weapon_id not in weapon_id_set:
-            errors.append(f"evolution_requirements.json: unknown fromWeaponId {from_weapon_id}")
+            errors.append(f"evolution_requirements.json: unknown fromSlotId {from_weapon_id}")
             continue
         source_weapon = weapons_by_id[from_weapon_id]
         if source_weapon["stage"] != max_stage_by_grade[source_weapon["grade"]]:
@@ -329,13 +330,19 @@ def cross_validate() -> list[str]:
                     "evolution_requirements.json: "
                     f"required material {material_id} for {from_weapon_id} is not available before the grade cap"
                 )
-        for requirement_id in row["requiredWeapons"]:
+        for template_id in row["requiredWeapons"]:
+            if not (template_id.startswith("{lineage}_") or template_id.startswith("{gate}_")):
+                errors.append(f"evolution_requirements.json: required weapon must start with {{lineage}}_ or {{gate}}_: {template_id}")
+                continue
+            requirement_id = template_id.split("_", 1)[1]
             if requirement_id.endswith("_or_higher"):
                 base_id = requirement_id[: -len("_or_higher")]
                 if base_id not in weapon_id_set:
                     errors.append(f"evolution_requirements.json: unknown range weapon base {requirement_id}")
             elif requirement_id not in weapon_id_set:
                 errors.append(f"evolution_requirements.json: unknown required weapon {requirement_id}")
+
+    errors.extend(validate_lineages(weapon_id_set))
 
     special_items = load_json(DATA_DIR / "special_items.json")
     special_ids = [item["id"] for item in special_items]
@@ -377,6 +384,35 @@ def cross_validate() -> list[str]:
     save_schema = load_json(SCHEMA_DIR / "save_data.schema.json")
     errors.extend(validate_schema(save_schema, default_save, "save_data.schema.json(default save)"))
 
+    return errors
+
+
+def validate_lineages(slot_ids: set) -> list:
+    """data/lineages.json: jade, ember, thunder, each naming all 27 slots; gate lineages form one cycle."""
+    errors = []
+    lineages = load_json(DATA_DIR / "lineages.json")
+    ids = [lineage["id"] for lineage in lineages]
+    if sorted(ids) != ["ember", "jade", "thunder"]:
+        errors.append(f"lineages.json: expected jade, ember, thunder, got {ids}")
+    gates = {}
+    for lineage in lineages:
+        lid = lineage["id"]
+        swords = lineage.get("swords", {})
+        missing = sorted(slot_ids - set(swords))
+        extra = sorted(set(swords) - slot_ids)
+        if missing:
+            errors.append(f"lineages.json: {lid} has no name for slots {missing}")
+        if extra:
+            errors.append(f"lineages.json: {lid} names unknown slots {extra}")
+        for slot, name in swords.items():
+            for field in ("nameKo", "nameEn", "description"):
+                if not str(name.get(field, "")).strip():
+                    errors.append(f"lineages.json: {lid}.{slot} missing {field}")
+        gates[lid] = lineage.get("gateLineage")
+        if lid != "jade" and not lineage.get("unlockItemId"):
+            errors.append(f"lineages.json: {lid} needs an unlockItemId")
+    if set(gates.values()) != set(gates.keys()) or any(gate == lid for lid, gate in gates.items()):
+        errors.append(f"lineages.json: gateLineage must cycle through the other lineages: {gates}")
     return errors
 
 

@@ -54,122 +54,153 @@ class TransitionServerChangesTests {
     @Test
     void evolutionUsesLowestQualifyingStageFirst() {
         String userId = "transition-evo-lowest";
-        saveWith(userId, "normal_10", evolutionMaterials(),
-                Map.of("normal_01", 1, "normal_05", 1, "normal_06", 1, "normal_09", 1, "normal_10", 1), List.of());
+        saveWith(userId, "jade_normal_10", evolutionMaterials(),
+                Map.of("jade_normal_01", 1, "jade_normal_05", 1, "jade_normal_06", 1, "jade_normal_09", 1, "jade_normal_10", 1), List.of());
 
         evolutionService.evolve(userId);
 
         Map<String, Integer> inventory = playerSaveService.getOrCreate(userId).weaponInventory();
-        Assertions.assertFalse(inventory.containsKey("normal_05"));
-        Assertions.assertFalse(inventory.containsKey("normal_06"));
-        Assertions.assertEquals(1, inventory.get("normal_09"));
-        Assertions.assertFalse(inventory.containsKey("normal_10"));
-        Assertions.assertEquals(1, inventory.get("rare_01"));
+        Assertions.assertFalse(inventory.containsKey("jade_normal_05"));
+        Assertions.assertFalse(inventory.containsKey("jade_normal_06"));
+        Assertions.assertEquals(1, inventory.get("jade_normal_09"));
+        Assertions.assertFalse(inventory.containsKey("jade_normal_10"));
+        Assertions.assertEquals(1, inventory.get("jade_rare_01"));
     }
 
     @Test
     void evolutionNeverConsumesTheEvolvingWeaponAsMaterial() {
         String userId = "transition-evo-reserve";
-        // Before the fix, normal_10 itself counted as "normal_05 or higher" and evolution passed with one sword short.
-        saveWith(userId, "normal_10", evolutionMaterials(),
-                Map.of("normal_01", 1, "normal_05", 1, "normal_10", 1), List.of());
+        // Before the fix, normal_10 itself counted as "jade_normal_05 or higher" and evolution passed with one sword short.
+        saveWith(userId, "jade_normal_10", evolutionMaterials(),
+                Map.of("jade_normal_01", 1, "jade_normal_05", 1, "jade_normal_10", 1), List.of());
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> evolutionService.evolve(userId));
-        Assertions.assertEquals("normal_10", playerSaveService.getOrCreate(userId).currentWeaponId());
+        Assertions.assertEquals("jade_normal_10", playerSaveService.getOrCreate(userId).currentWeaponId());
     }
 
     @Test
     void evolutionSkipsLockedWeapons() {
         String userId = "transition-evo-locked";
-        saveWith(userId, "normal_10", evolutionMaterials(),
-                Map.of("normal_01", 1, "normal_05", 1, "normal_06", 1, "normal_08", 1, "normal_10", 1),
-                List.of("normal_06"));
+        saveWith(userId, "jade_normal_10", evolutionMaterials(),
+                Map.of("jade_normal_01", 1, "jade_normal_05", 1, "jade_normal_06", 1, "jade_normal_08", 1, "jade_normal_10", 1),
+                List.of("jade_normal_06"));
 
         evolutionService.evolve(userId);
 
         Map<String, Integer> inventory = playerSaveService.getOrCreate(userId).weaponInventory();
-        Assertions.assertEquals(1, inventory.get("normal_06"));
-        Assertions.assertFalse(inventory.containsKey("normal_05"));
-        Assertions.assertFalse(inventory.containsKey("normal_08"));
+        Assertions.assertEquals(1, inventory.get("jade_normal_06"));
+        Assertions.assertFalse(inventory.containsKey("jade_normal_05"));
+        Assertions.assertFalse(inventory.containsKey("jade_normal_08"));
     }
 
     @Test
     void rareToEpicEvolutionNeedsSpecificSwords() {
         String userId = "transition-evo-rare";
         Map<String, Integer> materials = Map.of("evolution_fixed_stone", 2, "grudge_iron_dust", 10);
-        saveWith(userId, "rare_08", materials, Map.of("normal_01", 1, "rare_07", 2, "rare_08", 1), List.of());
+        saveWith(userId, "jade_rare_08", materials, Map.of("jade_normal_01", 1, "jade_rare_07", 2, "jade_rare_08", 1), List.of());
         Assertions.assertThrows(IllegalArgumentException.class, () -> evolutionService.evolve(userId));
 
-        saveWith(userId, "rare_08", materials,
-                Map.of("normal_01", 1, "rare_05", 1, "rare_06", 1, "rare_08", 1), List.of());
+        saveWith(userId, "jade_rare_08", materials,
+                Map.of("jade_normal_01", 1, "jade_rare_05", 1, "jade_rare_06", 1, "jade_rare_08", 1), List.of());
         evolutionService.evolve(userId);
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
-        Assertions.assertEquals("epic_01", updated.currentWeaponId());
-        Assertions.assertFalse(updated.weaponInventory().containsKey("rare_05"));
-        Assertions.assertFalse(updated.weaponInventory().containsKey("rare_06"));
+        Assertions.assertEquals("jade_epic_01", updated.currentWeaponId());
+        Assertions.assertFalse(updated.weaponInventory().containsKey("jade_rare_05"));
+        Assertions.assertFalse(updated.weaponInventory().containsKey("jade_rare_06"));
     }
 
     @Test
     void dismantleGivesTheMaximumFailureReward() {
         String userId = "transition-dismantle";
-        saveWith(userId, "normal_01", Map.of("gold", 100), Map.of("normal_01", 1, "normal_03", 2), List.of());
+        saveWith(userId, "jade_normal_01", Map.of("gold", 100), Map.of("jade_normal_01", 1, "jade_normal_03", 2), List.of());
 
         WeaponDismantleService.DismantleResult result =
-                weaponDismantleService.dismantle(userId, Map.of("normal_03", 2));
+                weaponDismantleService.dismantle(userId, Map.of("jade_normal_03", 2));
 
         // normal_03 uses group normal_mid: cracked_iron_piece 3..6, cold_ember_powder 0..1
         Assertions.assertEquals(12, result.gainedMaterials().get("cracked_iron_piece"));
         Assertions.assertEquals(2, result.gainedMaterials().get("cold_ember_powder"));
-        Assertions.assertFalse(result.weaponInventory().containsKey("normal_03"));
+        Assertions.assertFalse(result.weaponInventory().containsKey("jade_normal_03"));
         Assertions.assertEquals(12, result.remainingMaterials().get("cracked_iron_piece"));
     }
 
     @Test
     void dismantleRejectsLockedStarterAndEquippedCopy() {
         String userId = "transition-dismantle-guard";
-        saveWith(userId, "normal_04", Map.of("gold", 100),
-                Map.of("normal_01", 1, "normal_03", 1, "normal_04", 1), List.of("normal_03"));
+        saveWith(userId, "jade_normal_04", Map.of("gold", 100),
+                Map.of("jade_normal_01", 1, "jade_normal_03", 1, "jade_normal_04", 1), List.of("jade_normal_03"));
 
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> weaponDismantleService.dismantle(userId, Map.of("normal_03", 1)));
+                () -> weaponDismantleService.dismantle(userId, Map.of("jade_normal_03", 1)));
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> weaponDismantleService.dismantle(userId, Map.of("normal_01", 1)));
+                () -> weaponDismantleService.dismantle(userId, Map.of("jade_normal_01", 1)));
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> weaponDismantleService.dismantle(userId, Map.of("normal_04", 1)));
+                () -> weaponDismantleService.dismantle(userId, Map.of("jade_normal_04", 1)));
     }
 
     @Test
     void supportSwordsRaiseTheThresholdAndAreConsumedOnFailure() {
         String userId = "transition-support";
-        saveWith(userId, "rare_01", Map.of("gold", 1000),
-                Map.of("normal_01", 1, "normal_10", 1, "rare_01", 1, "rare_06", 1), List.of());
+        saveWith(userId, "jade_rare_01", Map.of("gold", 1000),
+                Map.of("jade_normal_01", 1, "jade_normal_10", 1, "jade_rare_01", 1, "jade_rare_06", 1), List.of());
 
         EnhanceService.EnhanceResult result = enhanceService.attempt(
-                userId, "rare_01", false, null, Map.of("rare_06", 1, "normal_10", 1), 0.99);
+                userId, "jade_rare_01", false, null,
+                List.of(idOf(userId, "jade_rare_06"), idOf(userId, "jade_normal_10")), 0.99);
 
         // base 0.82 + rare_06 (same grade, 6 x 0.5%p) + normal_10 (one grade lower, 10 x 0.2%p)
         Assertions.assertEquals(0.87, result.successThreshold(), 0.0001);
         Assertions.assertEquals(0.05, result.supportBonus(), 0.0001);
         Map<String, Integer> inventory = playerSaveService.getOrCreate(userId).weaponInventory();
-        Assertions.assertFalse(inventory.containsKey("rare_06"));
-        Assertions.assertFalse(inventory.containsKey("normal_10"));
+        Assertions.assertFalse(inventory.containsKey("jade_rare_06"));
+        Assertions.assertFalse(inventory.containsKey("jade_normal_10"));
     }
 
     @Test
     void supportBonusIsCappedAndValidated() {
         String userId = "transition-support-cap";
-        saveWith(userId, "rare_01", Map.of("gold", 1000),
-                Map.of("normal_01", 1, "rare_01", 1, "rare_08", 4), List.of());
+        saveWith(userId, "jade_rare_01", Map.of("gold", 1000),
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1, "jade_rare_08", 4), List.of());
 
+        List<Long> rare08 = idsOf(userId, "jade_rare_08");
         EnhanceService.EnhancePreview preview =
-                enhanceService.preview(userId, "rare_01", false, null, Map.of("rare_08", 3));
+                enhanceService.preview(userId, "jade_rare_01", false, null, rare08.subList(0, 3));
         Assertions.assertEquals(0.10, preview.supportBonus(), 0.0001);
         Assertions.assertEquals(0.92, preview.adjustedSuccessRate(), 0.0001);
 
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> enhanceService.preview(userId, "rare_01", false, null, Map.of("rare_08", 4)));
+                () -> enhanceService.preview(userId, "jade_rare_01", false, null, rare08));
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> enhanceService.preview(userId, "rare_01", false, null, Map.of("normal_01", 1)));
+                () -> enhanceService.preview(userId, "jade_rare_01", false, null, List.of(idOf(userId, "jade_normal_01"))));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> enhanceService.preview(userId, "jade_rare_01", false, null, List.of(idOf(userId, "jade_rare_01"))));
+    }
+
+    @Test
+    void legendaryEvolutionNeedsTheNextLineageGateSword() {
+        String userId = "transition-evo-gate";
+        Map<String, Integer> materials = Map.of("black_jade_heart", 1, "evolution_fixed_stone", 1, "abyss_trace", 8);
+        saveWith(userId, "jade_epic_05", materials,
+                Map.of("jade_normal_01", 1, "jade_epic_04", 1, "jade_epic_05", 1, "jade_rare_08", 1), List.of());
+        // jade needs ember's gate opener (ember_rare_08), not its own rare_08
+        Assertions.assertThrows(IllegalArgumentException.class, () -> evolutionService.evolve(userId));
+
+        saveWith(userId, "jade_epic_05", materials,
+                Map.of("jade_normal_01", 1, "jade_epic_04", 1, "jade_epic_05", 1, "ember_rare_08", 1), List.of());
+        EvolutionService.EvolutionResult result = evolutionService.evolve(userId);
+        Assertions.assertEquals("jade_legendary_01", result.toWeaponId());
+        Assertions.assertEquals(Map.of("jade_epic_04", 1, "ember_rare_08", 1), result.consumedWeapons());
+    }
+
+    private long idOf(String userId, String weaponId) {
+        return idsOf(userId, weaponId).get(0);
+    }
+
+    private List<Long> idsOf(String userId, String weaponId) {
+        return playerSaveService.getOrCreate(userId).weapons().stream()
+                .filter(weapon -> weapon.weaponId().equals(weaponId))
+                .map(com.swordforge.domain.weapon.WeaponInstance::instanceId)
+                .toList();
     }
 
     private Map<String, Integer> evolutionMaterials() {

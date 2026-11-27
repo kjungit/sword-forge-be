@@ -44,20 +44,7 @@ public class SpecialItemService {
         specialItemCatalogService.findById(itemId);
         PlayerSaveData updatedSave = playerSaveService.mutate(userId, save -> {
             Map<String, Integer> updated = addCount(save.specialItems(), itemId, amount);
-            return new PlayerSaveData(
-                    save.userId(),
-                    save.currentWeaponId(),
-                    save.materials(),
-                    updated,
-                    save.weaponInventory(),
-                    save.lockedWeaponIds(),
-                    save.ownedWeaponIds(),
-                    save.unlockedWeaponShop(),
-                    save.discoveredWeaponIds(),
-                    save.highestReachedWeaponId(),
-                    save.pityStacks(),
-                    Instant.now()
-            );
+            return save.withMaterials(save.materials()).withSpecialItems(updated);
         });
         rewardLogService.logSpecialItemReward(userId, "item_grant", itemId, itemId, amount);
         economyLogService.logSpecialItemDeltas(
@@ -76,20 +63,7 @@ public class SpecialItemService {
         specialItemCatalogService.findById(itemId);
         PlayerSaveData updatedSave = playerSaveService.mutate(userId, save -> {
             Map<String, Integer> updated = removeCount(save.specialItems(), itemId, amount);
-            return new PlayerSaveData(
-                    save.userId(),
-                    save.currentWeaponId(),
-                    save.materials(),
-                    updated,
-                    save.weaponInventory(),
-                    save.lockedWeaponIds(),
-                    save.ownedWeaponIds(),
-                    save.unlockedWeaponShop(),
-                    save.discoveredWeaponIds(),
-                    save.highestReachedWeaponId(),
-                    save.pityStacks(),
-                    Instant.now()
-            );
+            return save.withMaterials(save.materials()).withSpecialItems(updated);
         });
         economyLogService.logSpecialItemDeltas(
                 userId,
@@ -113,20 +87,7 @@ public class SpecialItemService {
         PlayerSaveData updatedSave = playerSaveService.mutate(userId, save -> {
             Map<String, Integer> updatedMaterials = playerSaveService.spendGold(save.materials(), totalGoldCost);
             Map<String, Integer> updatedItems = addCount(save.specialItems(), itemId, amount);
-            return new PlayerSaveData(
-                    save.userId(),
-                    save.currentWeaponId(),
-                    updatedMaterials,
-                    updatedItems,
-                    save.weaponInventory(),
-                    save.lockedWeaponIds(),
-                    save.ownedWeaponIds(),
-                    save.unlockedWeaponShop(),
-                    save.discoveredWeaponIds(),
-                    save.highestReachedWeaponId(),
-                    save.pityStacks(),
-                    Instant.now()
-            );
+            return save.withMaterials(updatedMaterials).withSpecialItems(updatedItems);
         });
         rewardLogService.logSpecialItemReward(userId, "item_purchase", itemId, itemId, amount);
         economyLogService.logMaterialDeltas(

@@ -50,7 +50,7 @@ public class EnhanceCostService {
     }
 
     public int findCost(String weaponId) {
-        Integer cost = costByWeaponId.get(weaponId);
+        Integer cost = costByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (cost == null) {
             throw new IllegalArgumentException("unknown enhance cost weapon id: " + weaponId);
         }
@@ -58,7 +58,7 @@ public class EnhanceCostService {
     }
 
     public int investedGoldFor(String weaponId) {
-        Integer investedGold = investedGoldByWeaponId.get(weaponId);
+        Integer investedGold = investedGoldByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (investedGold == null) {
             throw new IllegalArgumentException("unknown invested gold weapon id: " + weaponId);
         }
@@ -66,7 +66,7 @@ public class EnhanceCostService {
     }
 
     private Map<String, Integer> calculateInvestedGold(Map<String, Integer> indexedCosts) {
-        List<WeaponDefinition> orderedWeapons = weaponCatalogService.findAll().stream()
+        List<WeaponDefinition> orderedWeapons = weaponCatalogService.findAllSlots().stream()
                 .sorted(Comparator
                         .comparing((WeaponDefinition weapon) -> weapon.grade().ordinal())
                         .thenComparingInt(WeaponDefinition::stage))
@@ -78,10 +78,10 @@ public class EnhanceCostService {
             invested.put(weapon.id(), cumulativeGold);
 
             String nextWeaponId = weapon.nextWeaponId();
-            if (nextWeaponId == null || !weaponCatalogService.exists(nextWeaponId)) {
+            if (nextWeaponId == null || !weaponCatalogService.slotExists(nextWeaponId)) {
                 continue;
             }
-            WeaponDefinition nextWeapon = weaponCatalogService.findById(nextWeaponId);
+            WeaponDefinition nextWeapon = weaponCatalogService.findById(nextWeaponId); // same slot numbers in every lineage
             if (nextWeapon.grade() == weapon.grade()) {
                 cumulativeGold += indexedCosts.getOrDefault(weapon.id(), 0);
             }

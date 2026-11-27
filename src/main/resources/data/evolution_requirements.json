@@ -1,10 +1,9 @@
 [
   {
-    "fromWeaponId": "normal_10",
+    "fromSlotId": "normal_10",
     "toGrade": "rare",
     "requiredWeapons": {
-      "normal_10": 1,
-      "normal_05_or_higher": 2
+      "{lineage}_normal_05_or_higher": 2
     },
     "requiredMaterials": {
       "evolution_fixed_stone": 1,
@@ -12,12 +11,11 @@
     }
   },
   {
-    "fromWeaponId": "rare_08",
+    "fromSlotId": "rare_08",
     "toGrade": "epic",
     "requiredWeapons": {
-      "rare_08": 1,
-      "rare_05": 1,
-      "rare_06": 1
+      "{lineage}_rare_05": 1,
+      "{lineage}_rare_06": 1
     },
     "requiredMaterials": {
       "evolution_fixed_stone": 1,
@@ -25,11 +23,11 @@
     }
   },
   {
-    "fromWeaponId": "epic_05",
+    "fromSlotId": "epic_05",
     "toGrade": "legendary",
     "requiredWeapons": {
-      "epic_05": 1,
-      "epic_04": 1
+      "{lineage}_epic_04": 1,
+      "{gate}_rare_08": 1
     },
     "requiredMaterials": {
       "black_jade_heart": 1,

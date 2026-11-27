@@ -9,6 +9,8 @@ import com.swordforge.application.reward.RewardLogService;
 import com.swordforge.application.reward.FailureRewardService;
 import com.swordforge.application.item.SpecialItemCatalogService;
 import com.swordforge.application.weapon.WeaponCatalogService;
+import com.swordforge.application.weapon.WeaponStorageService;
+import com.swordforge.domain.weapon.WeaponInstance;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swordforge.domain.enhance.EnhanceOutcome;
@@ -42,6 +44,7 @@ public class EnhanceService {
     private final EnhanceCostService enhanceCostService;
     private final EconomyLogService economyLogService;
     private final EnhanceSupportService enhanceSupportService;
+    private final WeaponStorageService weaponStorageService;
     private final ObjectMapper objectMapper;
 
     public EnhanceService(
@@ -55,6 +58,7 @@ public class EnhanceService {
             EnhanceCostService enhanceCostService,
             EconomyLogService economyLogService,
             EnhanceSupportService enhanceSupportService,
+            WeaponStorageService weaponStorageService,
             ObjectMapper objectMapper
     ) {
         this.weaponCatalogService = weaponCatalogService;
@@ -67,6 +71,7 @@ public class EnhanceService {
         this.enhanceCostService = enhanceCostService;
         this.economyLogService = economyLogService;
         this.enhanceSupportService = enhanceSupportService;
+        this.weaponStorageService = weaponStorageService;
         this.objectMapper = objectMapper;
     }
 
@@ -79,7 +84,7 @@ public class EnhanceService {
     }
 
     public EnhancePreview preview(String userId, String weaponId, boolean useProtection, String rateBoostItemId) {
-        return preview(userId, weaponId, useProtection, rateBoostItemId, Map.of());
+        return preview(userId, weaponId, useProtection, rateBoostItemId, List.of());
     }
 
     public EnhancePreview preview(
@@ -87,9 +92,10 @@ public class EnhanceService {
             String weaponId,
             boolean useProtection,
             String rateBoostItemId,
-            Map<String, Integer> supportWeapons
+            List<Long> supportInstanceIds
     ) {
         WeaponDefinition weapon = weaponCatalogService.findById(weaponId);
+        weaponId = weapon.id();
         EnhanceTableDefinition table = enhanceTableService.findByWeaponId(weaponId);
         String nextWeaponId = weapon.nextWeaponId() != null && weaponCatalogService.exists(weapon.nextWeaponId())
                 ? weapon.nextWeaponId()
@@ -111,10 +117,8 @@ public class EnhanceService {
                 ? Math.min(1.0, table.successRate() + pityBonus + (effectiveProtection ? 0.05 : 0.0) + rateBoostBonus)
                 : 0.0;
         double supportBonus = 0.0;
-        if (save != null && enhancementAvailable && supportWeapons != null && !supportWeapons.isEmpty()) {
-            supportBonus = enhanceSupportService.evaluate(
-                    weapon, save.currentWeaponId(), save.weaponInventory(), save.lockedWeaponIds(), supportWeapons
-            ).bonus();
+        if (save != null && enhancementAvailable && supportInstanceIds != null && !supportInstanceIds.isEmpty()) {
+            supportBonus = enhanceSupportService.evaluate(weapon, save, supportInstanceIds).bonus();
             adjustedSuccessRate = enhanceSupportService.applyBonus(adjustedSuccessRate, supportBonus);
         }
         int goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0;
@@ -164,7 +168,7 @@ public class EnhanceService {
 
     @Transactional
     public EnhanceResult attempt(String userId, String weaponId, boolean useProtection, String rateBoostItemId, Double rollOverride) {
-        return attempt(userId, weaponId, useProtection, rateBoostItemId, Map.of(), rollOverride);
+        return attempt(userId, weaponId, useProtection, rateBoostItemId, List.of(), rollOverride);
     }
 
     @Transactional
@@ -173,10 +177,12 @@ public class EnhanceService {
             String weaponId,
             boolean useProtection,
             String rateBoostItemId,
-            Map<String, Integer> supportWeapons,
+            List<Long> supportInstanceIds,
             Double rollOverride
     ) {
         WeaponDefinition weapon = weaponCatalogService.findById(weaponId);
+        weaponId = weapon.id();
+        final String enhancedWeaponId = weaponId;
         EnhanceTableDefinition table = enhanceTableService.findByWeaponId(weaponId);
         PlayerSaveData currentSave = playerSaveService.getOrCreate(userId);
         if (!weaponId.equals(currentSave.currentWeaponId())) {
@@ -197,13 +203,7 @@ public class EnhanceService {
         }
         double roll = rollOverride != null ? rollOverride : ThreadLocalRandom.current().nextDouble();
         double successThreshold = Math.min(1.0, table.successRate() + rateBonus);
-        EnhanceSupportService.SupportEvaluation support = enhanceSupportService.evaluate(
-                weapon,
-                currentSave.currentWeaponId(),
-                currentSave.weaponInventory(),
-                currentSave.lockedWeaponIds(),
-                supportWeapons
-        );
+        EnhanceSupportService.SupportEvaluation support = enhanceSupportService.evaluate(weapon, currentSave, supportInstanceIds);
         successThreshold = enhanceSupportService.applyBonus(successThreshold, support.bonus());
         if (effectiveProtection && currentSave.specialItems().getOrDefault(protectionItemId, 0) <= 0) {
             throw new IllegalArgumentException("not enough protection item: " + protectionItemId);
@@ -221,72 +221,64 @@ public class EnhanceService {
         Map<String, Integer> failureRewards = outcome == EnhanceOutcome.SUCCESS
                 ? Map.of()
                 : failureRewardService.generateRewards(weapon.failureRewardGroup());
+        final Map<String, Integer> remnantDismantled = new LinkedHashMap<>();
+        final long[] remnantId = {0L};
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
+            WeaponInstance equipped = save.equipped()
+                    .orElseThrow(() -> new IllegalArgumentException("no equipped weapon"));
             // Support swords are consumed whatever the outcome.
-            Map<String, Integer> baseInventory = enhanceSupportService.consume(save.weaponInventory(), support.supportWeapons());
-            Map<String, Integer> materialsAfterCost = playerSaveService.spendGold(save.materials(), goldCost);
-            Map<String, Integer> mergedMaterials = playerSaveService.mergeMaterials(materialsAfterCost, failureRewards);
+            PlayerSaveData base = weaponStorageService.remove(save, support.supportInstanceIds());
+            Map<String, Integer> materials = playerSaveService.mergeMaterials(
+                    playerSaveService.spendGold(base.materials(), goldCost), failureRewards);
             Map<String, Integer> updatedSpecialItems = effectiveProtection
-                    ? removeItemCount(save.specialItems(), protectionItemId, 1)
-                    : save.specialItems();
+                    ? removeItemCount(base.specialItems(), protectionItemId, 1)
+                    : base.specialItems();
             if (rateBoostItem != null) {
                 updatedSpecialItems = removeItemCount(updatedSpecialItems, rateBoostItem.id(), 1);
             }
+            base = base.withMaterials(materials).withSpecialItems(updatedSpecialItems);
+
             if (outcome == EnhanceOutcome.SUCCESS) {
-                Map<String, Integer> updatedInventory = playerSaveService.addWeaponCount(baseInventory, nextWeaponId, 1);
-                updatedInventory = playerSaveService.ensureStarterWeapon(updatedInventory);
-                return new PlayerSaveData(
-                        save.userId(),
-                        nextWeaponId,
-                        mergedMaterials,
-                        updatedSpecialItems,
-                        updatedInventory,
-                        save.lockedWeaponIds(),
-                        playerSaveService.deriveOwnedWeaponIds(updatedInventory),
-                        playerSaveService.appendUnique(save.unlockedWeaponShop(), nextWeaponId),
-                        playerSaveService.appendUnique(save.discoveredWeaponIds(), nextWeaponId),
-                        nextWeaponId,
-                        Map.copyOf(save.pityStacks()),
-                        Instant.now()
+                // The equipped instance becomes the next sword (id and options kept); the previous stage
+                // stays in storage as a new instance, or is dismantled when storage is full.
+                WeaponInstance advanced = equipped.withWeaponId(nextWeaponId)
+                        .withForm(WeaponInstance.FORM_BASE)
+                        .withStarter(false);
+                PlayerSaveData next = weaponStorageService.replace(base, advanced);
+                if (equipped.starter() || !weaponStorageService.isFull(next)) {
+                    WeaponStorageService.Added added = weaponStorageService.add(next, enhancedWeaponId, "enhance_remnant");
+                    WeaponInstance remnant = added.instance().withForm(equipped.form()).withStarter(equipped.starter());
+                    next = weaponStorageService.replace(added.save(), remnant);
+                    remnantId[0] = remnant.instanceId();
+                } else {
+                    remnantDismantled.putAll(failureRewardService.maxRewards(weapon.failureRewardGroup()));
+                    next = next.withMaterials(playerSaveService.mergeMaterials(next.materials(), remnantDismantled));
+                }
+                return next.withEquipped(advanced.instanceId()).withProgress(
+                        playerSaveService.appendUnique(next.unlockedWeaponShop(), nextWeaponId),
+                        playerSaveService.appendUnique(next.discoveredWeaponIds(), nextWeaponId),
+                        nextWeaponId
                 );
             }
 
-            Map<String, Integer> updatedPityStacks = playerSaveService.incrementPityStack(save.pityStacks(), pityKey);
+            base = base.withPityStacks(playerSaveService.incrementPityStack(base.pityStacks(), pityKey));
             if (outcome == EnhanceOutcome.PROTECTED_FAIL) {
-                return new PlayerSaveData(
-                        save.userId(),
-                        save.currentWeaponId(),
-                        mergedMaterials,
-                        updatedSpecialItems,
-                        baseInventory,
-                        save.lockedWeaponIds(),
-                        playerSaveService.deriveOwnedWeaponIds(baseInventory),
-                        save.unlockedWeaponShop(),
-                        save.discoveredWeaponIds(),
-                        save.highestReachedWeaponId(),
-                        updatedPityStacks,
-                        Instant.now()
-                );
+                return base;
             }
 
-            Map<String, Integer> updatedInventory = playerSaveService.removeWeaponCount(baseInventory, weaponId, 1);
-            updatedInventory = playerSaveService.ensureStarterWeapon(updatedInventory);
-            updatedInventory = ensureGradeFloor(updatedInventory, save.discoveredWeaponIds(), weapon.grade());
-            String fallbackWeaponId = chooseBestOwnedWeaponId(updatedInventory);
-            return new PlayerSaveData(
-                    save.userId(),
-                    fallbackWeaponId,
-                    mergedMaterials,
-                    updatedSpecialItems,
-                    updatedInventory,
-                    save.lockedWeaponIds(),
-                    playerSaveService.deriveOwnedWeaponIds(updatedInventory),
-                    save.unlockedWeaponShop(),
-                    save.discoveredWeaponIds(),
-                    save.highestReachedWeaponId(),
-                    updatedPityStacks,
-                    Instant.now()
-            );
+            // Destroyed: remove the sword, then equip the grade floor or the best sword of the same lineage.
+            PlayerSaveData next = weaponStorageService.remove(base, List.of(equipped.instanceId()));
+            String lineage = weapon.lineage();
+            if (weapon.grade() != Grade.NORMAL && !weaponStorageService.hasGrade(next.weapons(), lineage, weapon.grade())) {
+                String floorWeaponId = weaponCatalogService.findFirstByGrade(lineage, weapon.grade()).id();
+                if (next.discoveredWeaponIds().contains(floorWeaponId)) {
+                    WeaponStorageService.Added floor = weaponStorageService.add(next, floorWeaponId, "floor");
+                    return floor.save().withEquipped(floor.instance().instanceId());
+                }
+            }
+            return weaponStorageService.bestInLineage(next.weapons(), lineage)
+                    .map(best -> next.withEquipped(best.instanceId()))
+                    .orElse(next);
         });
         int pityStackAfter = updated.pityStacks().getOrDefault(pityKey, 0);
         enhanceAttemptRepository.save(new EnhanceAttemptEntity(
@@ -307,7 +299,7 @@ public class EnhanceService {
                         "remainingGold", playerSaveService.goldOf(updated.materials()),
                         "failureRewards", failureRewards,
                         "rateBoostItemId", rateBoostItem == null ? "" : rateBoostItem.id()
-                ), support)),
+                ), support, currentSave.equippedInstanceId())),
                 Instant.now()
         ));
         if (!failureRewards.isEmpty()) {
@@ -334,6 +326,7 @@ public class EnhanceService {
 
         return new EnhanceResult(
                 userId,
+                currentSave.equippedInstanceId(),
                 weaponId,
                 outcome,
                 roll,
@@ -354,14 +347,40 @@ public class EnhanceService {
                 pityStackBefore,
                 pityStackAfter,
                 pityBonus,
-                support.supportWeapons(),
-                support.bonus()
+                support.supportInstanceIds(),
+                support.bonus(),
+                updated.equipped().orElse(null),
+                remnantId[0] == 0 ? null : updated.find(remnantId[0]).orElse(null),
+                Map.copyOf(remnantDismantled)
         );
     }
 
-    private Map<String, Object> withSupportDetails(Map<String, ?> details, EnhanceSupportService.SupportEvaluation support) {
+    /**
+     * The weapon id to enhance. With an instance id it must be the equipped sword; otherwise the
+     * legacy weapon id is used as given (attempt() checks it against the equipped sword).
+     */
+    public String resolveWeaponId(String userId, Long instanceId, String weaponId) {
+        if (instanceId == null) {
+            if (weaponId == null || weaponId.isBlank()) {
+                throw new IllegalArgumentException("instanceId or weaponId is required");
+            }
+            return weaponId;
+        }
+        PlayerSaveData save = playerSaveService.getOrCreate(userId);
+        if (save.equippedInstanceId() != instanceId) {
+            throw new IllegalArgumentException("only the equipped weapon can be enhanced: " + instanceId);
+        }
+        return save.currentWeaponId();
+    }
+
+    private Map<String, Object> withSupportDetails(
+            Map<String, ?> details,
+            EnhanceSupportService.SupportEvaluation support,
+            long instanceId
+    ) {
         Map<String, Object> merged = new LinkedHashMap<>(details);
-        merged.put("supportWeapons", support.supportWeapons());
+        merged.put("instanceId", instanceId);
+        merged.put("supportInstanceIds", support.supportInstanceIds());
         merged.put("supportBonus", support.bonus());
         return merged;
     }
@@ -495,43 +514,6 @@ public class EnhanceService {
         return nextWeaponId;
     }
 
-    private String chooseBestOwnedWeaponId(Map<String, Integer> inventory) {
-        return inventory.entrySet().stream()
-                .filter(entry -> entry.getValue() != null && entry.getValue() > 0)
-                .map(entry -> weaponCatalogService.findById(entry.getKey()))
-                .max((left, right) -> {
-                    int gradeCompare = Integer.compare(left.grade().ordinal(), right.grade().ordinal());
-                    if (gradeCompare != 0) {
-                        return gradeCompare;
-                    }
-                    return Integer.compare(left.stage(), right.stage());
-                })
-                .map(WeaponDefinition::id)
-                .orElse("normal_01");
-    }
-
-    private Map<String, Integer> ensureGradeFloor(
-            Map<String, Integer> inventory,
-            java.util.List<String> discoveredWeaponIds,
-            Grade destroyedGrade
-    ) {
-        if (destroyedGrade == Grade.NORMAL) {
-            return inventory;
-        }
-        boolean hasGradeWeapon = inventory.entrySet().stream()
-                .filter(entry -> entry.getValue() != null && entry.getValue() > 0)
-                .map(entry -> weaponCatalogService.findById(entry.getKey()))
-                .anyMatch(weapon -> weapon.grade() == destroyedGrade);
-        if (hasGradeWeapon) {
-            return inventory;
-        }
-        String floorWeaponId = weaponCatalogService.findFirstByGrade(destroyedGrade).id();
-        if (!discoveredWeaponIds.contains(floorWeaponId)) {
-            return inventory;
-        }
-        return playerSaveService.addWeaponCount(inventory, floorWeaponId, 1);
-    }
-
     private String writeDetailsJson(Map<String, Object> value) {
         try {
             return objectMapper.writeValueAsString(new LinkedHashMap<>(value));
@@ -565,6 +547,7 @@ public class EnhanceService {
 
     public record EnhanceResult(
             String userId,
+            long instanceId,
             String weaponId,
             EnhanceOutcome outcome,
             double roll,
@@ -585,8 +568,11 @@ public class EnhanceService {
             int pityStackBefore,
             int pityStackAfter,
             double pityBonus,
-            Map<String, Integer> supportWeapons,
-            double supportBonus
+            List<Long> supportInstanceIds,
+            double supportBonus,
+            WeaponInstance weapon,
+            WeaponInstance remnant,
+            Map<String, Integer> remnantDismantled
     ) {
     }
 

@@ -15,7 +15,9 @@ public record WeaponResponse(
         String failureRewardGroup,
         String nextWeaponId,
         boolean purchaseUnlockRequired,
-        String description
+        String description,
+        String lineage,
+        String slotId
 ) {
     public static WeaponResponse from(WeaponDefinition weapon) {
         Grade grade = weapon.grade();
@@ -31,7 +33,9 @@ public record WeaponResponse(
                 weapon.failureRewardGroup(),
                 weapon.nextWeaponId(),
                 weapon.purchaseUnlockRequired(),
-                weapon.description()
+                weapon.description(),
+                weapon.lineage(),
+                weapon.slotId()
         );
     }
 }

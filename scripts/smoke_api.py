@@ -141,7 +141,10 @@ def main() -> None:
     save = client.request("GET", f"/saves/{urllib.parse.quote(player_user_id)}")
     current_weapon = str(save.get("currentWeaponId", ""))
     require(current_weapon, f"save should include currentWeaponId, got {save}")
-    require(isinstance(save.get("weaponInventory"), dict) and save["weaponInventory"], f"save should include weapon inventory, got {save}")
+    require(isinstance(save.get("weapons"), list) and save["weapons"], f"save should include weapon instances, got {save}")
+    equipped_id = save.get("equippedInstanceId")
+    require(any(w.get("instanceId") == equipped_id for w in save["weapons"]), f"equipped instance missing: {save}")
+    require(sum(1 for w in save["weapons"] if w.get("starter")) >= 1, f"save should keep a starter sword: {save}")
     require(int(save.get("materials", {}).get("gold", 0)) >= 0, f"save should include non-negative gold, got {save}")
     pass_step(f"save load/create returns current weapon {current_weapon}")
 
@@ -151,7 +154,8 @@ def main() -> None:
         payload={"userId": player_user_id, "weaponId": "normal_01", "useProtection": False},
         csrf=True,
     )
-    require(preview.get("weaponId") == "normal_01", f"enhance preview weapon mismatch: {preview}")
+    # Legacy ids are still accepted and answered with the lineage id.
+    require(preview.get("weaponId") == "jade_normal_01", f"enhance preview weapon mismatch: {preview}")
     require(preview.get("requiredItems") == [], f"normal enhance should require no items: {preview}")
     require("canRetry" not in preview, "preview should not include attempt-only canRetry")
     pass_step("normal enhance preview is gold-only")
@@ -176,10 +180,11 @@ def main() -> None:
         attempt = client.request(
             "POST",
             "/enhance/attempt",
-            payload={"userId": player_user_id, "weaponId": current_weapon, "useProtection": False},
+            payload={"userId": player_user_id, "instanceId": equipped_id, "useProtection": False},
             csrf=True,
         )
         require("outcome" in attempt and "nextPreview" in attempt and "canRetry" in attempt, f"invalid attempt response: {attempt}")
+        require(attempt.get("instanceId") == equipped_id and attempt.get("weapon"), f"attempt should return the instance: {attempt}")
         pass_step("enhance attempt returns retry context")
 
     print("Smoke test complete.")

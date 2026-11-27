@@ -37,15 +37,33 @@ public class SaveApiController {
             @Valid @RequestBody SaveUpsertRequest request
     ) {
         requestUserGuard.requireAdmin();
+        if (request.weapons() != null && !request.weapons().isEmpty()) {
+            return ApiResponse.ok(SaveDataResponse.from(playerSaveService.upsert(
+                    new com.swordforge.domain.save.PlayerSaveData(
+                            userId,
+                            request.equippedInstanceId() == null ? 0L : request.equippedInstanceId(),
+                            request.weapons(),
+                            request.nextInstanceId() == null ? 1L : request.nextInstanceId(),
+                            request.unlockedLineages(),
+                            request.materials(),
+                            request.specialItems(),
+                            request.unlockedWeaponShop(),
+                            request.discoveredWeaponIds(),
+                            request.highestReachedWeaponId(),
+                            request.pityStacks() == null ? java.util.Map.of() : request.pityStacks(),
+                            java.time.Instant.now()
+                    )
+            )));
+        }
         return ApiResponse.ok(SaveDataResponse.from(playerSaveService.upsert(
                 new com.swordforge.domain.save.PlayerSaveData(
                         userId,
                         request.currentWeaponId(),
                         request.materials(),
                         request.specialItems(),
-                        request.weaponInventory(),
+                        request.weaponInventory() == null ? java.util.Map.of() : request.weaponInventory(),
                         request.lockedWeaponIds() == null ? java.util.List.of() : request.lockedWeaponIds(),
-                        request.ownedWeaponIds(),
+                        java.util.List.of(),
                         request.unlockedWeaponShop(),
                         request.discoveredWeaponIds(),
                         request.highestReachedWeaponId(),

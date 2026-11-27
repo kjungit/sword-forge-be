@@ -56,20 +56,7 @@ public class IdleIncomeService {
 
         PlayerSaveData updatedSave = currentSave;
         if (goldGained > 0) {
-            updatedSave = playerSaveService.mutate(userId, save -> new PlayerSaveData(
-                    save.userId(),
-                    save.currentWeaponId(),
-                    playerSaveService.addGold(save.materials(), goldGained),
-                    save.specialItems(),
-                    save.weaponInventory(),
-                    save.lockedWeaponIds(),
-                    save.ownedWeaponIds(),
-                    save.unlockedWeaponShop(),
-                    save.discoveredWeaponIds(),
-                    save.highestReachedWeaponId(),
-                    save.pityStacks(),
-                    now
-            ));
+            updatedSave = playerSaveService.mutate(userId, save -> save.withMaterials(playerSaveService.addGold(save.materials(), goldGained)));
             economyLogService.logMaterialDeltas(
                     userId,
                     "idle_gold_claim",

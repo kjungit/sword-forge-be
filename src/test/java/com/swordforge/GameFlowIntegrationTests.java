@@ -59,7 +59,7 @@ class GameFlowIntegrationTests {
     void weaponCatalogReturnsAllWeapons() throws Exception {
         mockMvc.perform(get("/api/v1/weapons"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(27));
+                .andExpect(jsonPath("$.data.length()").value(81));
     }
 
     @Test
@@ -73,8 +73,8 @@ class GameFlowIntegrationTests {
     void saveEndpointCreatesDefaultSave() throws Exception {
         mockMvc.perform(get("/api/v1/saves/test-user-default"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.currentWeaponId").value("normal_01"))
-                .andExpect(jsonPath("$.data.weaponInventory.normal_01").value(1))
+                .andExpect(jsonPath("$.data.currentWeaponId").value("jade_normal_01"))
+                .andExpect(jsonPath("$.data.weaponInventory.jade_normal_01").value(1))
                 .andExpect(jsonPath("$.data.materials.gold").value(100000));
     }
 
@@ -82,14 +82,14 @@ class GameFlowIntegrationTests {
     void saveUpsertPersistsInventory() throws Exception {
         String body = """
                 {
-                  "currentWeaponId": "normal_01",
+                  "currentWeaponId": "jade_normal_01",
                   "materials": {"cracked_iron_piece": 12},
                   "specialItems": {},
-                  "weaponInventory": {"normal_01": 1},
-                  "ownedWeaponIds": ["normal_01"],
-                  "unlockedWeaponShop": ["normal_01"],
-                  "discoveredWeaponIds": ["normal_01"],
-                  "highestReachedWeaponId": "normal_01"
+                  "weaponInventory": {"jade_normal_01": 1},
+                  "ownedWeaponIds": ["jade_normal_01"],
+                  "unlockedWeaponShop": ["jade_normal_01"],
+                  "discoveredWeaponIds": ["jade_normal_01"],
+                  "highestReachedWeaponId": "jade_normal_01"
                 }
                 """;
 
@@ -107,21 +107,21 @@ class GameFlowIntegrationTests {
     void weaponEquipEndpointChangesCurrentWeaponFromStorage() throws Exception {
         playerSaveService.upsert(new PlayerSaveData(
                 "equip-user",
-                "normal_03",
+                "jade_normal_03",
                 Map.of("gold", 20),
                 Map.of(),
-                Map.of("normal_01", 1, "normal_02", 1, "normal_03", 1),
-                List.of("normal_01", "normal_02", "normal_03"),
-                List.of("normal_01", "normal_02", "normal_03"),
-                List.of("normal_01", "normal_02", "normal_03"),
-                "normal_03",
+                Map.of("jade_normal_01", 1, "jade_normal_02", 1, "jade_normal_03", 1),
+                List.of("jade_normal_01", "jade_normal_02", "jade_normal_03"),
+                List.of("jade_normal_01", "jade_normal_02", "jade_normal_03"),
+                List.of("jade_normal_01", "jade_normal_02", "jade_normal_03"),
+                "jade_normal_03",
                 Map.of(),
                 java.time.Instant.now()
         ));
         String body = """
                 {
                   "userId": "equip-user",
-                  "weaponId": "normal_02"
+                  "weaponId": "jade_normal_02"
                 }
                 """;
 
@@ -132,8 +132,8 @@ class GameFlowIntegrationTests {
                                 .content(body)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.currentWeaponId").value("normal_02"))
-                .andExpect(jsonPath("$.data.weaponInventory.normal_03").value(1));
+                .andExpect(jsonPath("$.data.currentWeaponId").value("jade_normal_02"))
+                .andExpect(jsonPath("$.data.weaponInventory.jade_normal_03").value(1));
     }
 
     @Test
@@ -141,7 +141,7 @@ class GameFlowIntegrationTests {
         String body = """
                 {
                   "userId": "equip-unowned-user",
-                  "weaponId": "normal_02"
+                  "weaponId": "jade_normal_02"
                 }
                 """;
 
@@ -160,21 +160,21 @@ class GameFlowIntegrationTests {
         String userId = "lock-sale-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_02",
+                "jade_normal_01",
                 Map.of("gold", 10),
                 Map.of(),
-                Map.of("normal_01", 1, "normal_02", 1),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01", "normal_02"),
-                "normal_02",
+                Map.of("jade_normal_01", 1, "jade_normal_02", 1),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                "jade_normal_02",
                 Map.of(),
                 java.time.Instant.now()
         ));
         String body = """
                 {
                   "userId": "lock-sale-user",
-                  "weaponId": "normal_02"
+                  "weaponId": "jade_normal_02"
                 }
                 """;
 
@@ -185,11 +185,11 @@ class GameFlowIntegrationTests {
                                 .content(body)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.lockedWeaponIds[0]").value("normal_02"));
+                .andExpect(jsonPath("$.data.weapons[?(@.weaponId == 'jade_normal_02')].locked").value(true));
 
         IllegalArgumentException locked = Assertions.assertThrows(
                 IllegalArgumentException.class,
-                () -> weaponPurchaseService.sell(userId, "normal_02", 1)
+                () -> weaponPurchaseService.sell(userId, "jade_normal_02", 1)
         );
         Assertions.assertTrue(locked.getMessage().contains("locked"));
 
@@ -200,9 +200,9 @@ class GameFlowIntegrationTests {
                                 .content(body)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.lockedWeaponIds.length()").value(0));
+                .andExpect(jsonPath("$.data.weapons[?(@.weaponId == 'jade_normal_02')].locked").value(false));
 
-        WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "normal_02", 1);
+        WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "jade_normal_02", 1);
         Assertions.assertEquals(14, result.remainingGold());
     }
 
@@ -211,7 +211,7 @@ class GameFlowIntegrationTests {
         String body = """
                 {
                   "userId": "lock-unowned-user",
-                  "weaponId": "normal_02"
+                  "weaponId": "jade_normal_02"
                 }
                 """;
 
@@ -249,14 +249,14 @@ class GameFlowIntegrationTests {
     void specialItemConsumeEndpointUpdatesSave() throws Exception {
         playerSaveService.upsert(new PlayerSaveData(
                 "consume-item-user",
-                "normal_01",
+                "jade_normal_01",
                 Map.of(),
                 Map.of("enhance_rate_boost_5", 2),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
@@ -284,21 +284,21 @@ class GameFlowIntegrationTests {
         String userId = "purchase-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of("cracked_iron_piece", 50),
                 Map.of(),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        WeaponPurchaseService.PurchaseResult result = weaponPurchaseService.purchase(userId, "normal_02");
+        WeaponPurchaseService.PurchaseResult result = weaponPurchaseService.purchase(userId, "jade_normal_02");
 
-        Assertions.assertEquals("normal_02", result.equippedWeaponId());
+        Assertions.assertEquals("jade_normal_02", result.equippedWeaponId());
         Assertions.assertEquals(48, result.remainingMaterials().get("cracked_iron_piece"));
     }
 
@@ -307,62 +307,60 @@ class GameFlowIntegrationTests {
         String userId = "sell-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_02",
+                "jade_normal_03",
                 Map.of("gold", 10),
                 Map.of(),
-                Map.of("normal_01", 1, "normal_02", 1, "normal_03", 1),
-                List.of("normal_01", "normal_02", "normal_03"),
-                List.of("normal_01", "normal_02", "normal_03"),
-                List.of("normal_01", "normal_02", "normal_03"),
-                "normal_03",
+                Map.of("jade_normal_01", 1, "jade_normal_02", 1, "jade_normal_03", 1),
+                List.of("jade_normal_01", "jade_normal_02", "jade_normal_03"),
+                List.of("jade_normal_01", "jade_normal_02", "jade_normal_03"),
+                List.of("jade_normal_01", "jade_normal_02", "jade_normal_03"),
+                "jade_normal_03",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "normal_02", 1);
+        WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "jade_normal_02", 1);
 
         Assertions.assertEquals(4, result.totalGold());
         Assertions.assertEquals(14, result.remainingGold());
-        Assertions.assertEquals("normal_03", result.equippedWeaponId());
-        Assertions.assertFalse(result.weaponInventory().containsKey("normal_02"));
-        Assertions.assertTrue(result.weaponInventory().containsKey("normal_01"));
+        Assertions.assertEquals("jade_normal_03", result.equippedWeaponId());
+        Assertions.assertFalse(result.weaponInventory().containsKey("jade_normal_02"));
+        Assertions.assertTrue(result.weaponInventory().containsKey("jade_normal_01"));
     }
 
     @Test
     void salePreviewUsesInvestedGoldFloor() {
-        WeaponPurchaseService.SalePreview preview = weaponPurchaseService.salePreview("normal_10");
+        WeaponPurchaseService.SalePreview preview = weaponPurchaseService.salePreview("jade_normal_10");
 
-        Assertions.assertEquals("normal_10", preview.weaponId());
+        Assertions.assertEquals("jade_normal_10", preview.weaponId());
         Assertions.assertEquals(25, preview.investedGold());
         Assertions.assertEquals(50, preview.sellGold());
         Assertions.assertEquals(2.0, preview.profitMultiplier(), 0.0001);
     }
 
     @Test
-    void sellingLastNonStarterWeaponFallsBackToStarter() {
+    void sellingTheEquippedWeaponIsRejected() {
+        // Instances: the equipped sword can no longer be sold (equip another sword first).
         String userId = "fallback-sale-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of(),
                 Map.of(),
-                Map.of("rare_01", 1),
-                List.of("rare_01"),
-                List.of("rare_01"),
-                List.of("rare_01"),
-                "rare_01",
+                Map.of("jade_rare_01", 1),
+                List.of("jade_rare_01"),
+                List.of("jade_rare_01"),
+                List.of("jade_rare_01"),
+                "jade_rare_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "rare_01", 1);
-
-        Assertions.assertTrue(result.willFallbackToStarter());
-        Assertions.assertEquals("normal_01", result.equippedWeaponId());
-        Assertions.assertEquals(50, result.totalGold());
-        Assertions.assertEquals(50, result.remainingGold());
-        Assertions.assertEquals(1, result.weaponInventory().get("normal_01"));
-        Assertions.assertFalse(result.weaponInventory().containsKey("rare_01"));
+        Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> weaponPurchaseService.sell(userId, "jade_rare_01", 1)
+        );
+        Assertions.assertEquals("jade_rare_01", playerSaveService.getOrCreate(userId).currentWeaponId());
     }
 
     @Test
@@ -370,21 +368,21 @@ class GameFlowIntegrationTests {
         String userId = "only-starter-sale-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of(),
                 Map.of(),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
         IllegalArgumentException ex = Assertions.assertThrows(
                 IllegalArgumentException.class,
-                () -> weaponPurchaseService.sell(userId, "normal_01", 1)
+                () -> weaponPurchaseService.sell(userId, "jade_normal_01", 1)
         );
         Assertions.assertTrue(ex.getMessage().contains("starter"));
     }
@@ -394,14 +392,14 @@ class GameFlowIntegrationTests {
         String userId = "item-purchase-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
@@ -431,14 +429,14 @@ class GameFlowIntegrationTests {
         String userId = "idle-claim-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_02",
+                "jade_normal_02",
                 Map.of("gold", 0),
                 Map.of(),
-                Map.of("normal_02", 1),
-                List.of("normal_02"),
-                List.of("normal_02"),
-                List.of("normal_02"),
-                "normal_02",
+                Map.of("jade_normal_02", 1),
+                List.of("jade_normal_02"),
+                List.of("jade_normal_02"),
+                List.of("jade_normal_02"),
+                "jade_normal_02",
                 Map.of(),
                 java.time.Instant.now()
         ));
@@ -455,7 +453,7 @@ class GameFlowIntegrationTests {
                                 .content(body)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.weaponId").value("normal_02"))
+                .andExpect(jsonPath("$.data.weaponId").value("jade_normal_02"))
                 .andExpect(jsonPath("$.data.damage").isNumber())
                 .andExpect(jsonPath("$.data.goldGained").isNumber())
                 .andExpect(jsonPath("$.data.totalGold").isNumber())
@@ -464,8 +462,8 @@ class GameFlowIntegrationTests {
 
     @Test
     void enhancePreviewReturnsRates() {
-        EnhanceService.EnhancePreview preview = enhanceService.preview("normal_01", false);
-        Assertions.assertEquals("normal_02", preview.nextWeaponId());
+        EnhanceService.EnhancePreview preview = enhanceService.preview("jade_normal_01", false);
+        Assertions.assertEquals("jade_normal_02", preview.nextWeaponId());
         Assertions.assertEquals(0.97, preview.baseSuccessRate(), 0.0001);
         Assertions.assertEquals(0.97, preview.successRate(), 0.0001);
         Assertions.assertEquals(1, preview.goldCost());
@@ -480,21 +478,21 @@ class GameFlowIntegrationTests {
         String userId = "normal-gold-only-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of("gold", 20),
                 Map.of(),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
         EnhanceService.EnhanceResult result = enhanceService.attempt(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 true,
                 "enhance_rate_boost_10",
                 0.99
@@ -512,19 +510,19 @@ class GameFlowIntegrationTests {
         String userId = "rare-missing-protection-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1, "rare_01", 1),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                "rare_01",
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                "jade_rare_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        EnhanceService.EnhancePreview preview = enhanceService.preview(userId, "rare_01", true);
+        EnhanceService.EnhancePreview preview = enhanceService.preview(userId, "jade_rare_01", true);
 
         Assertions.assertFalse(preview.useProtectionAvailable());
         Assertions.assertFalse(preview.canAfford());
@@ -537,26 +535,26 @@ class GameFlowIntegrationTests {
         String userId = "retry-context-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of("gold", 20),
                 Map.of(),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "normal_01", false, 0.0);
+        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_normal_01", false, 0.0);
 
-        Assertions.assertEquals("normal_02", result.currentWeaponId());
-        Assertions.assertEquals("normal_02", result.equippedWeaponId());
+        Assertions.assertEquals("jade_normal_02", result.currentWeaponId());
+        Assertions.assertEquals("jade_normal_02", result.equippedWeaponId());
         Assertions.assertEquals(19, result.remainingMaterials().get("gold"));
         Assertions.assertTrue(result.canRetry());
         Assertions.assertNotNull(result.nextPreview());
-        Assertions.assertEquals("normal_03", result.nextPreview().nextWeaponId());
+        Assertions.assertEquals("jade_normal_03", result.nextPreview().nextWeaponId());
         Assertions.assertTrue(result.missingResources().isEmpty());
     }
 
@@ -565,19 +563,19 @@ class GameFlowIntegrationTests {
         String userId = "probability-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_07",
+                "jade_rare_07",
                 Map.of("gold", 100),
                 Map.of("enhance_rate_boost_10", 1),
-                Map.of("normal_01", 1, "rare_07", 1),
-                List.of("normal_01", "rare_07"),
-                List.of("normal_01", "rare_07"),
-                List.of("normal_01", "rare_07"),
-                "rare_07",
+                Map.of("jade_normal_01", 1, "jade_rare_07", 1),
+                List.of("jade_normal_01", "jade_rare_07"),
+                List.of("jade_normal_01", "jade_rare_07"),
+                List.of("jade_normal_01", "jade_rare_07"),
+                "jade_rare_07",
                 Map.of("rare", 3),
                 java.time.Instant.now()
         ));
 
-        mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "rare_07")
+        mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "jade_rare_07")
                         .param("userId", userId)
                         .param("useProtection", "true")
                         .param("rateBoostItemId", "enhance_rate_boost_10"))
@@ -592,7 +590,7 @@ class GameFlowIntegrationTests {
 
     @Test
     void probabilityEndpointMarksEvolutionBoundaries() throws Exception {
-        mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "normal_10"))
+        mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "jade_normal_10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.enhancementAvailable").value(false))
                 .andExpect(jsonPath("$.data.requiresEvolution").value(true))
@@ -601,7 +599,7 @@ class GameFlowIntegrationTests {
 
     @Test
     void probabilityEndpointIgnoresNormalGradeItems() throws Exception {
-        mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "normal_01")
+        mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "jade_normal_01")
                         .param("useProtection", "true")
                         .param("rateBoostItemId", "enhance_rate_boost_10"))
                 .andExpect(status().isOk())
@@ -616,24 +614,24 @@ class GameFlowIntegrationTests {
         String userId = "enhance-fail-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1, "rare_01", 1),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                "rare_01",
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                "jade_rare_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "rare_01", false, 0.99);
+        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_rare_01", false, 0.99);
 
         Assertions.assertEquals("fail_destroyed", result.outcome().name().toLowerCase());
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
-        Assertions.assertEquals("rare_01", updated.currentWeaponId());
-        Assertions.assertTrue(updated.weaponInventory().containsKey("rare_01"));
+        Assertions.assertEquals("jade_rare_01", updated.currentWeaponId());
+        Assertions.assertTrue(updated.weaponInventory().containsKey("jade_rare_01"));
         Assertions.assertTrue(updated.materials().containsKey("blue_black_jade_fragment"));
         Assertions.assertEquals(95, updated.materials().get("gold"));
     }
@@ -643,19 +641,19 @@ class GameFlowIntegrationTests {
         String userId = "enhance-log-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1, "rare_01", 1),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                "rare_01",
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                "jade_rare_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        enhanceService.attempt(userId, "rare_01", false, 0.99);
+        enhanceService.attempt(userId, "jade_rare_01", false, 0.99);
 
         mockMvc.perform(get("/api/v1/logs/enhance/{userId}", userId)
                         .param("outcome", "fail_destroyed")
@@ -664,7 +662,7 @@ class GameFlowIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content.length()").value(1))
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].weaponId").value("rare_01"))
+                .andExpect(jsonPath("$.data.content[0].weaponId").value("jade_rare_01"))
                 .andExpect(jsonPath("$.data.content[0].outcome").value("fail_destroyed"));
     }
 
@@ -673,25 +671,25 @@ class GameFlowIntegrationTests {
         String userId = "enhance-protected-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of("gold", 100),
                 Map.of("middle_protection_ticket", 1),
-                Map.of("normal_01", 1, "rare_01", 1),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                "rare_01",
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                "jade_rare_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "rare_01", true, 0.99);
+        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_rare_01", true, 0.99);
 
         Assertions.assertEquals("protected_fail", result.outcome().name().toLowerCase());
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
-        Assertions.assertEquals("rare_01", updated.currentWeaponId());
+        Assertions.assertEquals("jade_rare_01", updated.currentWeaponId());
         Assertions.assertEquals(0, updated.specialItems().getOrDefault("middle_protection_ticket", 0));
-        Assertions.assertTrue(updated.weaponInventory().containsKey("rare_01"));
+        Assertions.assertTrue(updated.weaponInventory().containsKey("jade_rare_01"));
     }
 
     @Test
@@ -727,19 +725,19 @@ class GameFlowIntegrationTests {
         String userId = "economy-log-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1, "normal_02", 1),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01", "normal_02"),
-                "normal_02",
+                Map.of("jade_normal_01", 1, "jade_normal_02", 1),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                "jade_normal_02",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        weaponPurchaseService.sell(userId, "normal_02", 1);
+        weaponPurchaseService.sell(userId, "jade_normal_02", 1);
         specialItemService.purchase(userId, "enhance_rate_boost_5", 1);
 
         mockMvc.perform(get("/api/v1/logs/economy/{userId}", userId)
@@ -764,25 +762,25 @@ class GameFlowIntegrationTests {
         String userId = "enhance-boost-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_07",
+                "jade_rare_07",
                 Map.of("gold", 100),
                 Map.of("enhance_rate_boost_10", 1),
-                Map.of("normal_01", 1, "rare_07", 1),
-                List.of("normal_01", "rare_07"),
-                List.of("normal_01", "rare_07"),
-                List.of("normal_01", "rare_07"),
-                "rare_07",
+                Map.of("jade_normal_01", 1, "jade_rare_07", 1),
+                List.of("jade_normal_01", "jade_rare_07"),
+                List.of("jade_normal_01", "jade_rare_07"),
+                List.of("jade_normal_01", "jade_rare_07"),
+                "jade_rare_07",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "rare_07", false, "enhance_rate_boost_10", 0.18);
+        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_rare_07", false, "enhance_rate_boost_10", 0.18);
 
         Assertions.assertEquals("success", result.outcome().name().toLowerCase());
         Assertions.assertEquals("enhance_rate_boost_10", result.rateBoostItemId());
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals(0, updated.specialItems().getOrDefault("enhance_rate_boost_10", 0));
-        Assertions.assertEquals("rare_08", updated.currentWeaponId());
+        Assertions.assertEquals("jade_rare_08", updated.currentWeaponId());
     }
 
     @Test
@@ -790,21 +788,21 @@ class GameFlowIntegrationTests {
         String userId = "grade-cap-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_08",
+                "jade_rare_08",
                 Map.of(),
                 Map.of(),
-                Map.of("normal_01", 1, "rare_08", 1),
-                List.of("normal_01", "rare_08"),
-                List.of("normal_01", "rare_08"),
-                List.of("normal_01", "rare_08"),
-                "rare_08",
+                Map.of("jade_normal_01", 1, "jade_rare_08", 1),
+                List.of("jade_normal_01", "jade_rare_08"),
+                List.of("jade_normal_01", "jade_rare_08"),
+                List.of("jade_normal_01", "jade_rare_08"),
+                "jade_rare_08",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
         IllegalArgumentException ex = Assertions.assertThrows(
                 IllegalArgumentException.class,
-                () -> enhanceService.attempt(userId, "rare_08", false, 0.0)
+                () -> enhanceService.attempt(userId, "jade_rare_08", false, 0.0)
         );
         Assertions.assertTrue(ex.getMessage().contains("requires evolution"));
     }
@@ -814,36 +812,36 @@ class GameFlowIntegrationTests {
         String userId = "pity-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1, "rare_01", 1),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                "rare_01",
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                "jade_rare_01",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
-        EnhanceService.EnhanceResult failed = enhanceService.attempt(userId, "rare_01", false, 0.99);
+        EnhanceService.EnhanceResult failed = enhanceService.attempt(userId, "jade_rare_01", false, 0.99);
         Assertions.assertEquals(1, failed.pityStackAfter());
         Assertions.assertEquals(1, playerSaveService.getOrCreate(userId).pityStacks().get("rare"));
 
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "rare_01",
+                "jade_rare_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1, "rare_01", 1),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                List.of("normal_01", "rare_01"),
-                "rare_01",
+                Map.of("jade_normal_01", 1, "jade_rare_01", 1),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                List.of("jade_normal_01", "jade_rare_01"),
+                "jade_rare_01",
                 Map.of("rare", 1),
                 java.time.Instant.now()
         ));
-        EnhanceService.EnhanceResult succeeded = enhanceService.attempt(userId, "rare_01", false, 0.83);
+        EnhanceService.EnhanceResult succeeded = enhanceService.attempt(userId, "jade_rare_01", false, 0.83);
         Assertions.assertEquals("success", succeeded.outcome().name().toLowerCase());
         Assertions.assertEquals(0.02, succeeded.pityBonus(), 0.0001);
         Assertions.assertEquals(1, succeeded.pityStackAfter());
@@ -852,8 +850,8 @@ class GameFlowIntegrationTests {
 
     @Test
     void evolutionPreviewReturnsTargetWeapon() {
-        EvolutionService.EvolutionPreview preview = evolutionService.preview("normal_10");
-        Assertions.assertEquals("rare_01", preview.toWeaponId());
+        EvolutionService.EvolutionPreview preview = evolutionService.preview("jade_normal_10");
+        Assertions.assertEquals("jade_rare_01", preview.toWeaponId());
         Assertions.assertEquals(1, preview.requiredMaterials().get("evolution_fixed_stone"));
         Assertions.assertEquals(6, preview.requiredMaterials().get("cold_ember_powder"));
     }
@@ -863,7 +861,7 @@ class GameFlowIntegrationTests {
         String userId = "evolution-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_10",
+                "jade_normal_10",
                 Map.of(
                         "cracked_iron_piece", 150,
                         "cold_ember_powder", 40,
@@ -871,23 +869,23 @@ class GameFlowIntegrationTests {
                 ),
                 Map.of(),
                 // normal -> rare now also needs two "normal stage 5 or higher" swords.
-                Map.of("normal_01", 1, "normal_05", 1, "normal_07", 1, "normal_10", 1),
+                Map.of("jade_normal_01", 1, "jade_normal_05", 1, "jade_normal_07", 1, "jade_normal_10", 1),
                 List.of(),
-                List.of("normal_01", "normal_05", "normal_07", "normal_10"),
-                List.of("normal_01", "normal_10"),
-                List.of("normal_01", "normal_10"),
-                "normal_10",
+                List.of("jade_normal_01", "jade_normal_05", "jade_normal_07", "jade_normal_10"),
+                List.of("jade_normal_01", "jade_normal_10"),
+                List.of("jade_normal_01", "jade_normal_10"),
+                "jade_normal_10",
                 Map.of(),
                 java.time.Instant.now()
         ));
 
         EvolutionService.EvolutionResult result = evolutionService.evolve(userId);
 
-        Assertions.assertEquals("rare_01", result.toWeaponId());
+        Assertions.assertEquals("jade_rare_01", result.toWeaponId());
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
-        Assertions.assertEquals("rare_01", updated.currentWeaponId());
-        Assertions.assertTrue(updated.weaponInventory().containsKey("rare_01"));
-        Assertions.assertFalse(updated.weaponInventory().containsKey("normal_05"));
-        Assertions.assertFalse(updated.weaponInventory().containsKey("normal_07"));
+        Assertions.assertEquals("jade_rare_01", updated.currentWeaponId());
+        Assertions.assertTrue(updated.weaponInventory().containsKey("jade_rare_01"));
+        Assertions.assertFalse(updated.weaponInventory().containsKey("jade_normal_05"));
+        Assertions.assertFalse(updated.weaponInventory().containsKey("jade_normal_07"));
     }
 }

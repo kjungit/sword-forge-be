@@ -36,27 +36,27 @@ class ConcurrencyIntegrationTests {
         String userId = "concurrent-enhance-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of("gold", 100),
                 Map.of(),
-                Map.of("normal_01", 1),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                Map.of("jade_normal_01", 1),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                List.of("jade_normal_01"),
+                "jade_normal_01",
                 Map.of(),
                 Instant.now()
         ));
 
         List<ConcurrentResult> results = runConcurrently(2,
-                () -> enhanceService.attempt(userId, "normal_01", false, 0.0));
+                () -> enhanceService.attempt(userId, "jade_normal_01", false, 0.0));
 
         Assertions.assertEquals(1, successCount(results));
         Assertions.assertEquals(1, failureCount(results));
 
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
-        Assertions.assertEquals("normal_02", updated.currentWeaponId());
-        Assertions.assertEquals(1, updated.weaponInventory().get("normal_02"));
+        Assertions.assertEquals("jade_normal_02", updated.currentWeaponId());
+        Assertions.assertEquals(1, updated.weaponInventory().get("jade_normal_02"));
         Assertions.assertEquals(99, updated.materials().get("gold"));
     }
 
@@ -65,26 +65,26 @@ class ConcurrencyIntegrationTests {
         String userId = "concurrent-sale-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
-                "normal_01",
+                "jade_normal_01",
                 Map.of(),
                 Map.of(),
-                Map.of("normal_01", 1, "normal_02", 1),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01", "normal_02"),
-                List.of("normal_01", "normal_02"),
-                "normal_02",
+                Map.of("jade_normal_01", 1, "jade_normal_02", 1),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                List.of("jade_normal_01", "jade_normal_02"),
+                "jade_normal_02",
                 Map.of(),
                 Instant.now()
         ));
 
         List<ConcurrentResult> results = runConcurrently(2,
-                () -> weaponPurchaseService.sell(userId, "normal_02", 1));
+                () -> weaponPurchaseService.sell(userId, "jade_normal_02", 1));
 
         Assertions.assertEquals(1, successCount(results));
         Assertions.assertEquals(1, failureCount(results));
 
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
-        Assertions.assertFalse(updated.weaponInventory().containsKey("normal_02"));
+        Assertions.assertFalse(updated.weaponInventory().containsKey("jade_normal_02"));
         Assertions.assertEquals(4, updated.materials().get("gold"));
     }
 

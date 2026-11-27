@@ -35,14 +35,14 @@ class AdminSecurityIntegrationTests {
     void adminCanUpsertAnySave() throws Exception {
         String body = """
                 {
-                  "currentWeaponId": "normal_01",
+                  "currentWeaponId": "jade_normal_01",
                   "materials": {"gold": 999},
                   "specialItems": {},
-                  "weaponInventory": {"normal_01": 1},
-                  "ownedWeaponIds": ["normal_01"],
-                  "unlockedWeaponShop": ["normal_01"],
-                  "discoveredWeaponIds": ["normal_01"],
-                  "highestReachedWeaponId": "normal_01"
+                  "weaponInventory": {"jade_normal_01": 1},
+                  "ownedWeaponIds": ["jade_normal_01"],
+                  "unlockedWeaponShop": ["jade_normal_01"],
+                  "discoveredWeaponIds": ["jade_normal_01"],
+                  "highestReachedWeaponId": "jade_normal_01"
                 }
                 """;
 

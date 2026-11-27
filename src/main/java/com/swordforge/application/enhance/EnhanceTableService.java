@@ -43,7 +43,7 @@ public class EnhanceTableService {
     }
 
     public EnhanceTableDefinition findByWeaponId(String weaponId) {
-        EnhanceTableDefinition definition = tableByWeaponId.get(weaponId);
+        EnhanceTableDefinition definition = tableByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (definition == null) {
             throw new IllegalArgumentException("unknown enhance table weapon id: " + weaponId);
         }

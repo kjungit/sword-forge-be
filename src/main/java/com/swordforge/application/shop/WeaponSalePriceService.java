@@ -48,7 +48,7 @@ public class WeaponSalePriceService {
     }
 
     public int findPrice(String weaponId) {
-        Integer price = priceByWeaponId.get(weaponId);
+        Integer price = priceByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (price == null) {
             throw new IllegalArgumentException("unknown sale price weapon id: " + weaponId);
         }
@@ -58,7 +58,7 @@ public class WeaponSalePriceService {
     }
 
     public int configuredPriceFor(String weaponId) {
-        Integer price = priceByWeaponId.get(weaponId);
+        Integer price = priceByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (price == null) {
             throw new IllegalArgumentException("unknown sale price weapon id: " + weaponId);
         }

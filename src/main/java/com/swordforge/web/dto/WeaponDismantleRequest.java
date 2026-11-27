@@ -1,13 +1,17 @@
 package com.swordforge.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 
+import java.util.List;
 import java.util.Map;
 
-/** weaponId -> number of stored copies to dismantle. One entry for a single sword, several for batch. */
+/**
+ * Send instanceIds (max 100). The legacy {@code weapons} map (weapon id -> count) is still accepted and
+ * resolved to spare instances, oldest first.
+ */
 public record WeaponDismantleRequest(
         @NotBlank String userId,
-        @NotEmpty Map<String, Integer> weapons
+        List<Long> instanceIds,
+        Map<String, Integer> weapons
 ) {
 }

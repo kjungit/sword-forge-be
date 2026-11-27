@@ -3,6 +3,9 @@ package com.swordforge.application.save;
 import com.swordforge.domain.save.PlayerSaveEntity;
 import com.swordforge.domain.save.PlayerSaveRepository;
 import com.swordforge.domain.save.PlayerSaveData;
+import com.swordforge.application.weapon.WeaponStorageService;
+import com.swordforge.domain.weapon.WeaponIds;
+import com.swordforge.domain.weapon.WeaponInstance;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,13 +26,20 @@ public class PlayerSaveService {
 
     private static final TypeReference<Map<String, Integer>> MAP_INTEGER_TYPE = new TypeReference<>() {};
     private static final TypeReference<List<String>> LIST_STRING_TYPE = new TypeReference<>() {};
+    private static final TypeReference<List<WeaponInstance>> WEAPON_LIST_TYPE = new TypeReference<>() {};
 
     private final PlayerSaveRepository playerSaveRepository;
     private final ObjectMapper objectMapper;
+    private final WeaponStorageService weaponStorageService;
 
-    public PlayerSaveService(PlayerSaveRepository playerSaveRepository, ObjectMapper objectMapper) {
+    public PlayerSaveService(
+            PlayerSaveRepository playerSaveRepository,
+            ObjectMapper objectMapper,
+            WeaponStorageService weaponStorageService
+    ) {
         this.playerSaveRepository = playerSaveRepository;
         this.objectMapper = objectMapper;
+        this.weaponStorageService = weaponStorageService;
     }
 
     public PlayerSaveData getOrCreate(String userId) {
@@ -44,24 +54,27 @@ public class PlayerSaveService {
 
     @Transactional
     public PlayerSaveData upsert(PlayerSaveData saveData) {
-        List<String> ownedWeaponIds = deriveOwnedWeaponIds(saveData.weaponInventory());
-        PlayerSaveData normalized = new PlayerSaveData(
-                saveData.userId(),
-                saveData.currentWeaponId(),
-                Map.copyOf(saveData.materials()),
-                Map.copyOf(saveData.specialItems()),
-                Map.copyOf(saveData.weaponInventory()),
-                saveData.lockedWeaponIds() == null ? List.of() : List.copyOf(saveData.lockedWeaponIds()),
-                ownedWeaponIds,
-                List.copyOf(saveData.unlockedWeaponShop()),
-                List.copyOf(saveData.discoveredWeaponIds()),
-                saveData.highestReachedWeaponId(),
-                saveData.pityStacks() == null ? Map.of() : Map.copyOf(saveData.pityStacks()),
+        PlayerSaveData normalized = weaponStorageService.normalize(saveData);
+        normalized = new PlayerSaveData(
+                normalized.userId(),
+                normalized.equippedInstanceId(),
+                normalized.weapons(),
+                normalized.nextInstanceId(),
+                normalized.unlockedLineages(),
+                normalized.materials(),
+                normalized.specialItems(),
+                normalized.unlockedWeaponShop(),
+                normalized.discoveredWeaponIds(),
+                normalized.highestReachedWeaponId(),
+                normalized.pityStacks(),
                 Instant.now()
         );
-        PlayerSaveEntity entity = playerSaveRepository.findById(normalized.userId())
-                .orElseGet(() -> toEntity(normalized));
-        applyToEntity(entity, normalized);
+        PlayerSaveEntity entity = playerSaveRepository.findById(normalized.userId()).orElse(null);
+        if (entity == null) {
+            entity = toEntity(normalized);
+        } else {
+            applyToEntity(entity, normalized);
+        }
         playerSaveRepository.save(entity);
         return normalized;
     }
@@ -133,48 +146,6 @@ public class PlayerSaveService {
         return List.copyOf(updated);
     }
 
-    public Map<String, Integer> addWeaponCount(Map<String, Integer> inventory, String weaponId, int amount) {
-        if (amount <= 0) {
-            return Map.copyOf(inventory);
-        }
-        Map<String, Integer> updated = new LinkedHashMap<>(inventory);
-        updated.merge(weaponId, amount, Integer::sum);
-        return Map.copyOf(updated);
-    }
-
-    public Map<String, Integer> removeWeaponCount(Map<String, Integer> inventory, String weaponId, int amount) {
-        if (amount <= 0) {
-            return Map.copyOf(inventory);
-        }
-        Map<String, Integer> updated = new LinkedHashMap<>(inventory);
-        int current = updated.getOrDefault(weaponId, 0);
-        if (current < amount) {
-            throw new IllegalArgumentException("not enough weapon copies: " + weaponId);
-        }
-        int next = current - amount;
-        if (next <= 0) {
-            updated.remove(weaponId);
-        } else {
-            updated.put(weaponId, next);
-        }
-        return Map.copyOf(updated);
-    }
-
-    public List<String> deriveOwnedWeaponIds(Map<String, Integer> inventory) {
-        return inventory.entrySet().stream()
-                .filter(entry -> entry.getValue() != null && entry.getValue() > 0)
-                .map(Map.Entry::getKey)
-                .sorted()
-                .toList();
-    }
-
-    public Map<String, Integer> ensureStarterWeapon(Map<String, Integer> inventory) {
-        if (inventory.getOrDefault("normal_01", 0) > 0) {
-            return Map.copyOf(inventory);
-        }
-        return addWeaponCount(inventory, "normal_01", 1);
-    }
-
     public Map<String, Integer> incrementPityStack(Map<String, Integer> pityStacks, String key) {
         Map<String, Integer> updated = new LinkedHashMap<>(pityStacks);
         updated.merge(key, 1, Integer::sum);
@@ -191,31 +162,49 @@ public class PlayerSaveService {
     }
 
     private PlayerSaveData createDefaultSave(String userId) {
-        return new PlayerSaveData(
+        // normalize() adds the jade starter instance and equips it.
+        return weaponStorageService.normalize(new PlayerSaveData(
                 userId,
-                "normal_01",
+                0L,
+                List.of(),
+                1L,
+                List.of(WeaponIds.DEFAULT_LINEAGE),
                 Map.of(GOLD_MATERIAL_ID, DEFAULT_STARTING_GOLD),
                 Map.of(),
-                Map.of("normal_01", 1),
                 List.of(),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                List.of("normal_01"),
-                "normal_01",
+                List.of(),
+                WeaponIds.starterOf(WeaponIds.DEFAULT_LINEAGE),
                 Map.of(),
                 Instant.now()
-        );
+        ));
     }
 
     private PlayerSaveData toDomain(PlayerSaveEntity entity) {
+        if (entity.getWeaponsJson() == null || entity.getWeaponsJson().isBlank()) {
+            // Saved before V9: expand the weapon id -> count inventory into instances.
+            return weaponStorageService.normalize(new PlayerSaveData(
+                    entity.getUserId(),
+                    entity.getCurrentWeaponId(),
+                    readMap(entity.getMaterialsJson()),
+                    readMap(entity.getSpecialItemsJson()),
+                    readMap(entity.getWeaponInventoryJson()),
+                    readList(entity.getLockedWeaponIdsJson()),
+                    List.of(),
+                    readList(entity.getUnlockedWeaponShopJson()),
+                    readList(entity.getDiscoveredWeaponIdsJson()),
+                    entity.getHighestReachedWeaponId(),
+                    readMap(entity.getPityStacksJson()),
+                    entity.getUpdatedAt()
+            ));
+        }
         return new PlayerSaveData(
                 entity.getUserId(),
-                entity.getCurrentWeaponId(),
+                entity.getEquippedInstanceId(),
+                readWeapons(entity.getWeaponsJson()),
+                entity.getNextInstanceId(),
+                readList(entity.getUnlockedLineagesJson()),
                 readMap(entity.getMaterialsJson()),
                 readMap(entity.getSpecialItemsJson()),
-                readMap(entity.getWeaponInventoryJson()),
-                readList(entity.getLockedWeaponIdsJson()),
-                readList(entity.getOwnedWeaponIdsJson()),
                 readList(entity.getUnlockedWeaponShopJson()),
                 readList(entity.getDiscoveredWeaponIdsJson()),
                 entity.getHighestReachedWeaponId(),
@@ -225,7 +214,7 @@ public class PlayerSaveService {
     }
 
     private PlayerSaveEntity toEntity(PlayerSaveData data) {
-        return new PlayerSaveEntity(
+        PlayerSaveEntity entity = new PlayerSaveEntity(
                 data.userId(),
                 data.currentWeaponId(),
                 writeJson(data.materials()),
@@ -239,20 +228,35 @@ public class PlayerSaveService {
                 writeJson(data.pityStacks()),
                 data.updatedAt()
         );
+        applyToEntity(entity, data);
+        return entity;
     }
 
     private void applyToEntity(PlayerSaveEntity entity, PlayerSaveData data) {
         entity.setCurrentWeaponId(data.currentWeaponId());
         entity.setMaterialsJson(writeJson(data.materials()));
         entity.setSpecialItemsJson(writeJson(data.specialItems()));
+        // Count/id columns are kept in sync for logs and old tooling; instances are the source of truth.
         entity.setWeaponInventoryJson(writeJson(data.weaponInventory()));
         entity.setLockedWeaponIdsJson(writeJson(data.lockedWeaponIds()));
         entity.setOwnedWeaponIdsJson(writeJson(data.ownedWeaponIds()));
+        entity.setWeaponsJson(writeJson(data.weapons()));
+        entity.setEquippedInstanceId(data.equippedInstanceId());
+        entity.setNextInstanceId(data.nextInstanceId());
+        entity.setUnlockedLineagesJson(writeJson(data.unlockedLineages()));
         entity.setUnlockedWeaponShopJson(writeJson(data.unlockedWeaponShop()));
         entity.setDiscoveredWeaponIdsJson(writeJson(data.discoveredWeaponIds()));
         entity.setHighestReachedWeaponId(data.highestReachedWeaponId());
         entity.setPityStacksJson(writeJson(data.pityStacks()));
         entity.setUpdatedAt(data.updatedAt());
+    }
+
+    private List<WeaponInstance> readWeapons(String json) {
+        try {
+            return objectMapper.readValue(json, WEAPON_LIST_TYPE);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalArgumentException("failed to parse save weapons", ex);
+        }
     }
 
     private Map<String, Integer> readMap(String json) {

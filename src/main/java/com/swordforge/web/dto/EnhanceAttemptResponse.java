@@ -7,6 +7,7 @@ import java.util.Map;
 
 public record EnhanceAttemptResponse(
         String userId,
+        long instanceId,
         String weaponId,
         String outcome,
         double roll,
@@ -27,13 +28,17 @@ public record EnhanceAttemptResponse(
         int pityStackBefore,
         int pityStackAfter,
         double pityBonus,
-        Map<String, Integer> supportWeapons,
-        double supportBonus
+        java.util.List<Long> supportInstanceIds,
+        double supportBonus,
+        com.swordforge.domain.weapon.WeaponInstance weapon,
+        com.swordforge.domain.weapon.WeaponInstance remnant,
+        Map<String, Integer> remnantDismantled
 ) {
     public static EnhanceAttemptResponse from(EnhanceService.EnhanceResult result) {
         EnhanceOutcome outcome = result.outcome();
         return new EnhanceAttemptResponse(
                 result.userId(),
+                result.instanceId(),
                 result.weaponId(),
                 outcome.name().toLowerCase(),
                 result.roll(),
@@ -54,8 +59,11 @@ public record EnhanceAttemptResponse(
                 result.pityStackBefore(),
                 result.pityStackAfter(),
                 result.pityBonus(),
-                result.supportWeapons(),
-                result.supportBonus()
+                result.supportInstanceIds(),
+                result.supportBonus(),
+                result.weapon(),
+                result.remnant(),
+                result.remnantDismantled()
         );
     }
 }

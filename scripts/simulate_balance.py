@@ -72,8 +72,25 @@ def load_reward_table() -> Dict[str, List[Tuple[str, int, int]]]:
 
 
 def load_evolution_requirements() -> Dict[str, dict]:
+    """Reads the slot-keyed lineage template into the simulator's single-lineage shape.
+
+    The simulator models one lineage, so `{lineage}_x` becomes a slot id. The other lineage's gate
+    sword (`{gate}_rare_08`) is NOT modeled and is skipped: it needs a second lineage climbed to
+    rare_08, which only a multi-lineage simulation (economy re-tune task) can cost properly.
+    The evolving sword itself is added back so the reserve-one-copy logic below is unchanged.
+    """
     raw = json.loads(EVOLUTION_REQUIREMENTS_PATH.read_text(encoding="utf-8"))
-    return {item["fromWeaponId"]: item for item in raw}
+    requirements = {}
+    for item in raw:
+        slot_id = item["fromSlotId"]
+        required = {slot_id: 1}
+        for template_id, amount in item["requiredWeapons"].items():
+            if template_id.startswith("{gate}_"):
+                continue
+            key = template_id.split("_", 1)[1]
+            required[key] = required.get(key, 0) + amount
+        requirements[slot_id] = {**item, "fromWeaponId": slot_id, "requiredWeapons": required}
+    return requirements
 
 
 def load_weapon_gold_values(path: Path, key: str) -> Dict[str, int]:

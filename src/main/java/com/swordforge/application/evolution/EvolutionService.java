@@ -3,17 +3,17 @@ package com.swordforge.application.evolution;
 import com.swordforge.application.economy.EconomyLogService;
 import com.swordforge.application.save.PlayerSaveService;
 import com.swordforge.application.weapon.WeaponCatalogService;
-import com.swordforge.domain.evolution.EvolutionRequirementDefinition;
+import com.swordforge.application.weapon.WeaponStorageService;
 import com.swordforge.domain.save.PlayerSaveData;
-import com.swordforge.domain.weapon.Grade;
 import com.swordforge.domain.weapon.WeaponDefinition;
+import com.swordforge.domain.weapon.WeaponInstance;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,83 +21,168 @@ import java.util.Set;
 @Service
 public class EvolutionService {
 
+    private static final String OR_HIGHER = "_or_higher";
+
     private final WeaponCatalogService weaponCatalogService;
     private final EvolutionRequirementService evolutionRequirementService;
     private final PlayerSaveService playerSaveService;
+    private final WeaponStorageService weaponStorageService;
     private final EconomyLogService economyLogService;
 
     public EvolutionService(
             WeaponCatalogService weaponCatalogService,
             EvolutionRequirementService evolutionRequirementService,
             PlayerSaveService playerSaveService,
+            WeaponStorageService weaponStorageService,
             EconomyLogService economyLogService
     ) {
         this.weaponCatalogService = weaponCatalogService;
         this.evolutionRequirementService = evolutionRequirementService;
         this.playerSaveService = playerSaveService;
+        this.weaponStorageService = weaponStorageService;
         this.economyLogService = economyLogService;
     }
 
     public EvolutionPreview preview(String fromWeaponId) {
-        EvolutionRequirementDefinition requirement = evolutionRequirementService.findByWeaponId(fromWeaponId);
-        WeaponDefinition target = weaponCatalogService.findFirstByGrade(Grade.from(requirement.toGrade()));
-        return new EvolutionPreview(fromWeaponId, target.id(), requirement.requiredWeapons(), requirement.requiredMaterials());
+        return preview(null, fromWeaponId);
+    }
+
+    /** With a user, also returns the instances the server would pick (lowest stage first), or none if short. */
+    public EvolutionPreview preview(String userId, String fromWeaponId) {
+        EvolutionRequirementService.ResolvedRequirement requirement = evolutionRequirementService.resolve(fromWeaponId);
+        List<Long> recommended = List.of();
+        if (userId != null && !userId.isBlank()) {
+            PlayerSaveData save = playerSaveService.getOrCreate(userId);
+            try {
+                recommended = pickMaterials(save, requirement.requiredWeapons(), null);
+            } catch (IllegalArgumentException ex) {
+                recommended = List.of();
+            }
+        }
+        return new EvolutionPreview(
+                requirement.fromWeaponId(),
+                requirement.toWeaponId(),
+                requirement.requiredWeapons(),
+                requirement.requiredMaterials(),
+                recommended
+        );
     }
 
     @Transactional
     public EvolutionResult evolve(String userId) {
+        return evolve(userId, null);
+    }
+
+    /**
+     * Evolves the equipped sword. The equipped instance keeps its id and becomes the first sword of the next
+     * grade; no remnant is left. Material swords are the given instances, or picked lowest stage first.
+     */
+    @Transactional
+    public EvolutionResult evolve(String userId, List<Long> materialInstanceIds) {
         PlayerSaveData currentSave = playerSaveService.getOrCreate(userId);
-        EvolutionRequirementDefinition requirement = evolutionRequirementService.findByWeaponId(currentSave.currentWeaponId());
-        WeaponDefinition source = weaponCatalogService.findById(currentSave.currentWeaponId());
-        WeaponDefinition target = weaponCatalogService.findFirstByGrade(Grade.from(requirement.toGrade()));
+        WeaponInstance equipped = currentSave.equipped()
+                .orElseThrow(() -> new IllegalArgumentException("no equipped weapon"));
+        EvolutionRequirementService.ResolvedRequirement requirement = evolutionRequirementService.resolve(equipped.weaponId());
+        WeaponDefinition source = weaponCatalogService.findById(requirement.fromWeaponId());
+        String targetId = requirement.toWeaponId();
+        List<Long> consumed = pickMaterials(currentSave, requirement.requiredWeapons(), materialInstanceIds);
+        Map<String, Integer> consumedWeapons = new LinkedHashMap<>();
+        for (Long id : consumed) {
+            consumedWeapons.merge(currentSave.require(id).weaponId(), 1, Integer::sum);
+        }
 
-        Map<String, Integer> updatedMaterials = deductMaterials(currentSave.materials(), requirement.requiredMaterials());
-        Map<String, Integer> updatedInventory = new LinkedHashMap<>(currentSave.weaponInventory());
-        consumeWeaponRequirement(
-                updatedInventory,
-                requirement.requiredWeapons(),
-                currentSave.currentWeaponId(),
-                currentSave.lockedWeaponIds()
-        );
-        updatedInventory = playerSaveService.addWeaponCount(updatedInventory, target.id(), 1);
-        updatedInventory = playerSaveService.ensureStarterWeapon(updatedInventory);
-
-        List<String> ownedWeaponIds = playerSaveService.deriveOwnedWeaponIds(updatedInventory);
-        List<String> unlockedWeaponShop = playerSaveService.appendUnique(currentSave.unlockedWeaponShop(), target.id());
-        List<String> discoveredWeaponIds = playerSaveService.appendUnique(currentSave.discoveredWeaponIds(), target.id());
-        Map<String, Integer> pityStacks = playerSaveService.resetPityStack(currentSave.pityStacks(), source.grade().code());
-
-        PlayerSaveData updated = playerSaveService.upsert(new PlayerSaveData(
-                currentSave.userId(),
-                target.id(),
-                updatedMaterials,
-                currentSave.specialItems(),
-                updatedInventory,
-                currentSave.lockedWeaponIds(),
-                ownedWeaponIds,
-                unlockedWeaponShop,
-                discoveredWeaponIds,
-                target.id(),
-                pityStacks,
-                Instant.now()
-        ));
+        PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
+            if (save.equippedInstanceId() != equipped.instanceId()) {
+                throw new IllegalArgumentException("equipped weapon changed");
+            }
+            Map<String, Integer> materials = deductMaterials(save.materials(), requirement.requiredMaterials());
+            PlayerSaveData next = weaponStorageService.remove(save, consumed).withMaterials(materials);
+            WeaponInstance evolved = equipped.withWeaponId(targetId).withForm(WeaponInstance.FORM_BASE).withStarter(false);
+            next = weaponStorageService.replace(next, evolved).withEquipped(evolved.instanceId());
+            next = next.withProgress(
+                    playerSaveService.appendUnique(next.unlockedWeaponShop(), targetId),
+                    playerSaveService.appendUnique(next.discoveredWeaponIds(), targetId),
+                    targetId
+            );
+            return next.withPityStacks(playerSaveService.resetPityStack(next.pityStacks(), source.grade().code()));
+        });
         economyLogService.logMaterialDeltas(
                 userId,
                 "evolution_material_cost",
                 source.id(),
                 negate(requirement.requiredMaterials()),
                 updated.materials(),
-                Map.of("fromWeaponId", source.id(), "toWeaponId", target.id())
+                Map.of("fromWeaponId", source.id(), "toWeaponId", targetId, "consumedInstanceIds", consumed)
         );
 
         return new EvolutionResult(
                 userId,
+                equipped.instanceId(),
                 source.id(),
-                target.id(),
-                requirement.requiredWeapons(),
+                targetId,
+                Map.copyOf(consumedWeapons),
+                consumed,
                 requirement.requiredMaterials(),
                 updated.currentWeaponId()
         );
+    }
+
+    /**
+     * Assigns material instances to the requirement. Exact ids are filled first, then
+     * {@code _or_higher} ranges lowest stage first. Only spare instances (not equipped, locked or starter)
+     * qualify. When the player chose instances, exactly those must be used.
+     */
+    private List<Long> pickMaterials(PlayerSaveData save, Map<String, Integer> required, List<Long> chosen) {
+        List<WeaponInstance> pool;
+        if (chosen != null) {
+            pool = new ArrayList<>(weaponStorageService.requireSpare(save, chosen, "evolution material"));
+        } else {
+            pool = new ArrayList<>(save.weapons().stream().filter(weapon -> weaponStorageService.isSpare(save, weapon)).toList());
+        }
+        pool.sort(Comparator
+                .comparing((WeaponInstance weapon) -> weaponCatalogService.findById(weapon.weaponId()), WeaponCatalogService.BY_GRADE_THEN_STAGE)
+                .thenComparingLong(WeaponInstance::instanceId));
+
+        Set<Long> picked = new LinkedHashSet<>();
+        List<Map.Entry<String, Integer>> exact = required.entrySet().stream().filter(e -> !e.getKey().endsWith(OR_HIGHER)).toList();
+        List<Map.Entry<String, Integer>> ranges = required.entrySet().stream().filter(e -> e.getKey().endsWith(OR_HIGHER)).toList();
+        for (Map.Entry<String, Integer> entry : exact) {
+            String weaponId = weaponCatalogService.findById(entry.getKey()).id();
+            int remaining = entry.getValue();
+            for (WeaponInstance weapon : pool) {
+                if (remaining > 0 && !picked.contains(weapon.instanceId()) && weapon.weaponId().equals(weaponId)) {
+                    picked.add(weapon.instanceId());
+                    remaining--;
+                }
+            }
+            if (remaining > 0) {
+                throw new IllegalArgumentException("not enough weapons: " + weaponId);
+            }
+        }
+        for (Map.Entry<String, Integer> entry : ranges) {
+            WeaponDefinition base = weaponCatalogService.findById(
+                    entry.getKey().substring(0, entry.getKey().length() - OR_HIGHER.length()));
+            int remaining = entry.getValue();
+            for (WeaponInstance weapon : pool) {
+                if (remaining <= 0 || picked.contains(weapon.instanceId())) {
+                    continue;
+                }
+                WeaponDefinition candidate = weaponCatalogService.findById(weapon.weaponId());
+                if (candidate.lineage().equals(base.lineage())
+                        && candidate.grade() == base.grade()
+                        && candidate.stage() >= base.stage()) {
+                    picked.add(weapon.instanceId());
+                    remaining--;
+                }
+            }
+            if (remaining > 0) {
+                throw new IllegalArgumentException("not enough unlocked weapons for: " + entry.getKey());
+            }
+        }
+        if (chosen != null && picked.size() != chosen.size()) {
+            throw new IllegalArgumentException("chosen weapons do not match the evolution requirement");
+        }
+        return List.copyOf(picked);
     }
 
     private Map<String, Integer> deductMaterials(Map<String, Integer> currentMaterials, Map<String, Integer> cost) {
@@ -125,112 +210,22 @@ public class EvolutionService {
         return Map.copyOf(negated);
     }
 
-    /**
-     * Consumes the weapons an evolution needs.
-     * <ul>
-     *   <li>One copy of the current (equipped) weapon is always reserved and consumed last.</li>
-     *   <li>Locked weapon ids are never used as extra materials.</li>
-     *   <li>{@code <id>_or_higher} requirements take the lowest qualifying stage first, so the
-     *       player's best stored swords are spent last.</li>
-     * </ul>
-     */
-    private void consumeWeaponRequirement(
-            Map<String, Integer> inventory,
-            Map<String, Integer> requiredWeapons,
-            String currentWeaponId,
-            List<String> lockedWeaponIds
-    ) {
-        Set<String> locked = lockedWeaponIds == null ? Set.of() : Set.copyOf(lockedWeaponIds);
-        if (inventory.getOrDefault(currentWeaponId, 0) <= 0) {
-            throw new IllegalArgumentException("current weapon is not in inventory: " + currentWeaponId);
-        }
-        // Reserve the copy being evolved so material requirements cannot consume it.
-        removeExact(inventory, currentWeaponId, 1);
-
-        for (Map.Entry<String, Integer> requirement : requiredWeapons.entrySet()) {
-            String requirementId = requirement.getKey();
-            int amount = requirement.getValue();
-            if (requirementId.endsWith("_or_higher")) {
-                consumeRangeRequirement(inventory, requirementId, amount, locked);
-                continue;
-            }
-            if (requirementId.equals(currentWeaponId)) {
-                // The reserved copy satisfies one unit of this requirement.
-                amount -= 1;
-                if (amount < 0) {
-                    throw new IllegalArgumentException("invalid evolution requirement count for current weapon");
-                }
-            }
-            if (amount <= 0) {
-                continue;
-            }
-            if (locked.contains(requirementId)) {
-                throw new IllegalArgumentException("locked weapon cannot be used as evolution material: " + requirementId);
-            }
-            int current = inventory.getOrDefault(requirementId, 0);
-            if (current < amount) {
-                throw new IllegalArgumentException("not enough weapons: " + requirementId);
-            }
-            removeExact(inventory, requirementId, amount);
-        }
-    }
-
-    private void consumeRangeRequirement(
-            Map<String, Integer> inventory,
-            String requirementId,
-            int amount,
-            Set<String> locked
-    ) {
-        String baseId = requirementId.substring(0, requirementId.length() - "_or_higher".length());
-        WeaponDefinition baseWeapon = weaponCatalogService.findById(baseId);
-        List<WeaponDefinition> candidates = weaponCatalogService.findAll().stream()
-                .filter(weapon -> weapon.grade() == baseWeapon.grade() && weapon.stage() >= baseWeapon.stage())
-                .filter(weapon -> !locked.contains(weapon.id()))
-                .sorted(Comparator.comparingInt(WeaponDefinition::stage))
-                .toList();
-
-        int remaining = amount;
-        for (WeaponDefinition candidate : candidates) {
-            int owned = inventory.getOrDefault(candidate.id(), 0);
-            if (owned <= 0) {
-                continue;
-            }
-            int used = Math.min(owned, remaining);
-            removeExact(inventory, candidate.id(), used);
-            remaining -= used;
-            if (remaining <= 0) {
-                return;
-            }
-        }
-        throw new IllegalArgumentException("not enough unlocked weapons for: " + requirementId);
-    }
-
-    private void removeExact(Map<String, Integer> inventory, String weaponId, int amount) {
-        int current = inventory.getOrDefault(weaponId, 0);
-        if (current < amount) {
-            throw new IllegalArgumentException("not enough weapon copies: " + weaponId);
-        }
-        int next = current - amount;
-        if (next <= 0) {
-            inventory.remove(weaponId);
-        } else {
-            inventory.put(weaponId, next);
-        }
-    }
-
     public record EvolutionPreview(
             String fromWeaponId,
             String toWeaponId,
             Map<String, Integer> requiredWeapons,
-            Map<String, Integer> requiredMaterials
+            Map<String, Integer> requiredMaterials,
+            List<Long> recommendedInstanceIds
     ) {
     }
 
     public record EvolutionResult(
             String userId,
+            long instanceId,
             String fromWeaponId,
             String toWeaponId,
             Map<String, Integer> consumedWeapons,
+            List<Long> consumedInstanceIds,
             Map<String, Integer> consumedMaterials,
             String equippedWeaponId
     ) {

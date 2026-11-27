@@ -6,10 +6,13 @@ import com.swordforge.application.reward.RewardLogService;
 import com.swordforge.application.save.PlayerSaveService;
 import com.swordforge.domain.save.PlayerSaveData;
 import com.swordforge.domain.weapon.WeaponDefinition;
+import com.swordforge.domain.weapon.WeaponIds;
+import com.swordforge.domain.weapon.WeaponInstance;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -23,7 +26,6 @@ import java.util.Map;
 @Service
 public class WeaponDismantleService {
 
-    private static final String STARTER_WEAPON_ID = "normal_01";
     private static final int MAX_WEAPONS_PER_REQUEST = 100;
 
     private final WeaponCatalogService weaponCatalogService;
@@ -31,19 +33,22 @@ public class WeaponDismantleService {
     private final PlayerSaveService playerSaveService;
     private final RewardLogService rewardLogService;
     private final EconomyLogService economyLogService;
+    private final WeaponStorageService weaponStorageService;
 
     public WeaponDismantleService(
             WeaponCatalogService weaponCatalogService,
             FailureRewardService failureRewardService,
             PlayerSaveService playerSaveService,
             RewardLogService rewardLogService,
-            EconomyLogService economyLogService
+            EconomyLogService economyLogService,
+            WeaponStorageService weaponStorageService
     ) {
         this.weaponCatalogService = weaponCatalogService;
         this.failureRewardService = failureRewardService;
         this.playerSaveService = playerSaveService;
         this.rewardLogService = rewardLogService;
         this.economyLogService = economyLogService;
+        this.weaponStorageService = weaponStorageService;
     }
 
     public DismantlePreview preview(String weaponId, int amount) {
@@ -53,41 +58,44 @@ public class WeaponDismantleService {
         return new DismantlePreview(weaponId, amount, yieldFor(Map.of(weaponId, amount)));
     }
 
+    /** Legacy: weapon id -> count. Resolved to spare instances (oldest first). */
     @Transactional
     public DismantleResult dismantle(String userId, Map<String, Integer> requested) {
         Map<String, Integer> weapons = normalize(requested);
-        Map<String, Integer> gained = yieldFor(weapons);
-        PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
-            Map<String, Integer> inventory = new LinkedHashMap<>(save.weaponInventory());
-            for (Map.Entry<String, Integer> entry : weapons.entrySet()) {
-                String weaponId = entry.getKey();
-                int amount = entry.getValue();
-                if (save.lockedWeaponIds().contains(weaponId)) {
-                    throw new IllegalArgumentException("weapon is locked: " + weaponId);
-                }
-                int reserved = weaponId.equals(save.currentWeaponId()) ? 1 : 0;
-                if (inventory.getOrDefault(weaponId, 0) - reserved < amount) {
-                    throw new IllegalArgumentException("not enough spare weapon copies: " + weaponId);
-                }
-                inventory = new LinkedHashMap<>(playerSaveService.removeWeaponCount(inventory, weaponId, amount));
+        PlayerSaveData save = playerSaveService.getOrCreate(userId);
+        List<Long> instanceIds = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : weapons.entrySet()) {
+            if (WeaponIds.STARTER_SLOT.equals(WeaponIds.slotOf(entry.getKey()))
+                    && weaponStorageService.pickSpareCount(save, entry.getKey()) < entry.getValue()) {
+                throw new IllegalArgumentException("starter weapon cannot be dismantled");
             }
-            Map<String, Integer> updatedInventory = playerSaveService.ensureStarterWeapon(inventory);
-            return new PlayerSaveData(
-                    save.userId(),
-                    save.currentWeaponId(),
-                    playerSaveService.mergeMaterials(save.materials(), gained),
-                    save.specialItems(),
-                    updatedInventory,
-                    save.lockedWeaponIds(),
-                    playerSaveService.deriveOwnedWeaponIds(updatedInventory),
-                    save.unlockedWeaponShop(),
-                    save.discoveredWeaponIds(),
-                    save.highestReachedWeaponId(),
-                    save.pityStacks(),
-                    Instant.now()
-            );
+            instanceIds.addAll(weaponStorageService.pickSpare(save, entry.getKey(), entry.getValue(), "dismantle"));
+        }
+        return dismantleInstances(userId, instanceIds);
+    }
+
+    @Transactional
+    public DismantleResult dismantleInstances(String userId, List<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            throw new IllegalArgumentException("no weapons to dismantle");
+        }
+        if (instanceIds.size() > MAX_WEAPONS_PER_REQUEST) {
+            throw new IllegalArgumentException("too many weapons in one dismantle request: max " + MAX_WEAPONS_PER_REQUEST);
+        }
+        Map<String, Integer> dismantled = new LinkedHashMap<>();
+        Map<String, Integer> gained = new LinkedHashMap<>();
+        PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
+            List<WeaponInstance> targets = weaponStorageService.requireSpare(save, instanceIds, "dismantle");
+            dismantled.clear();
+            for (WeaponInstance target : targets) {
+                dismantled.merge(target.weaponId(), 1, Integer::sum);
+            }
+            gained.clear();
+            gained.putAll(yieldFor(dismantled));
+            return weaponStorageService.remove(save, instanceIds)
+                    .withMaterials(playerSaveService.mergeMaterials(save.materials(), gained));
         });
-        String sourceId = weapons.size() == 1 ? weapons.keySet().iterator().next() : "batch";
+        String sourceId = dismantled.size() == 1 ? dismantled.keySet().iterator().next() : "batch";
         rewardLogService.logMaterialRewards(userId, "weapon_dismantle", sourceId, gained);
         economyLogService.logMaterialDeltas(
                 userId,
@@ -95,12 +103,13 @@ public class WeaponDismantleService {
                 sourceId,
                 gained,
                 updated.materials(),
-                Map.of("dismantledWeapons", weapons)
+                Map.of("dismantledWeapons", dismantled, "instanceIds", instanceIds)
         );
         return new DismantleResult(
                 userId,
-                weapons,
-                gained,
+                Map.copyOf(dismantled),
+                List.copyOf(instanceIds),
+                Map.copyOf(gained),
                 updated.materials(),
                 updated.weaponInventory(),
                 updated.currentWeaponId()
@@ -111,9 +120,6 @@ public class WeaponDismantleService {
         Map<String, Integer> total = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> entry : weapons.entrySet()) {
             WeaponDefinition weapon = weaponCatalogService.findById(entry.getKey());
-            if (STARTER_WEAPON_ID.equals(weapon.id())) {
-                throw new IllegalArgumentException("starter weapon cannot be dismantled");
-            }
             Map<String, Integer> perCopy = failureRewardService.maxRewards(weapon.failureRewardGroup());
             for (Map.Entry<String, Integer> reward : perCopy.entrySet()) {
                 total.merge(reward.getKey(), reward.getValue() * entry.getValue(), Integer::sum);
@@ -147,6 +153,7 @@ public class WeaponDismantleService {
     public record DismantleResult(
             String userId,
             Map<String, Integer> dismantledWeapons,
+            List<Long> dismantledInstanceIds,
             Map<String, Integer> gainedMaterials,
             Map<String, Integer> remainingMaterials,
             Map<String, Integer> weaponInventory,

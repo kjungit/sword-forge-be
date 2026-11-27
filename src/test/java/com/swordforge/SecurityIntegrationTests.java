@@ -78,7 +78,7 @@ class SecurityIntegrationTests {
         String body = """
                 {
                   "userId": "alice",
-                  "weaponId": "normal_01",
+                  "weaponId": "jade_normal_01",
                   "useProtection": false
                 }
                 """;
@@ -90,7 +90,7 @@ class SecurityIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.weaponId").value("normal_01"));
+                .andExpect(jsonPath("$.data.weaponId").value("jade_normal_01"));
     }
 
     @Test
@@ -115,7 +115,7 @@ class SecurityIntegrationTests {
 
     @Test
     void authenticatedPlayerCannotReadAnotherUsersProbabilityState() throws Exception {
-        mockMvc.perform(get("/api/v1/probabilities/enhance/normal_01")
+        mockMvc.perform(get("/api/v1/probabilities/enhance/jade_normal_01")
                         .param("userId", "bob")
                         .header("Authorization", basicAuth("alice", "password")))
                 .andExpect(status().isForbidden());
@@ -125,14 +125,14 @@ class SecurityIntegrationTests {
     void regularPlayerCannotUpsertSaveDirectly() throws Exception {
         String body = """
                 {
-                  "currentWeaponId": "normal_01",
+                  "currentWeaponId": "jade_normal_01",
                   "materials": {"gold": 999},
                   "specialItems": {},
-                  "weaponInventory": {"normal_01": 1},
-                  "ownedWeaponIds": ["normal_01"],
-                  "unlockedWeaponShop": ["normal_01"],
-                  "discoveredWeaponIds": ["normal_01"],
-                  "highestReachedWeaponId": "normal_01"
+                  "weaponInventory": {"jade_normal_01": 1},
+                  "ownedWeaponIds": ["jade_normal_01"],
+                  "unlockedWeaponShop": ["jade_normal_01"],
+                  "discoveredWeaponIds": ["jade_normal_01"],
+                  "highestReachedWeaponId": "jade_normal_01"
                 }
                 """;
 

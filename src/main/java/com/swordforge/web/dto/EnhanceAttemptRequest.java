@@ -2,14 +2,19 @@ package com.swordforge.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-import java.util.Map;
+import java.util.List;
 
+/**
+ * Enhance the equipped sword. Send {@code instanceId} (must be the equipped instance); the legacy
+ * {@code weaponId} is still accepted and must match the equipped sword.
+ */
 public record EnhanceAttemptRequest(
         @NotBlank String userId,
-        @NotBlank String weaponId,
+        Long instanceId,
+        String weaponId,
         boolean useProtection,
         String rateBoostItemId,
-        // Optional stored swords fed as support materials: weaponId -> count (max 3 in total).
-        Map<String, Integer> supportWeapons
+        // Stored sword instances fed as support materials (max 3).
+        List<Long> supportInstanceIds
 ) {
 }

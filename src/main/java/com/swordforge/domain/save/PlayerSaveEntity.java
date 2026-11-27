@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 
@@ -45,6 +46,23 @@ public class PlayerSaveEntity {
 
     @Column(name = "pity_stacks_json", nullable = false, columnDefinition = "text")
     private String pityStacksJson;
+
+    // Defaults matter for the local profile, where Hibernate (ddl-auto: update) adds these columns to existing rows.
+    @ColumnDefault("''")
+    @Column(name = "weapons_json", nullable = false, columnDefinition = "text")
+    private String weaponsJson = "";
+
+    @ColumnDefault("0")
+    @Column(name = "equipped_instance_id", nullable = false)
+    private long equippedInstanceId;
+
+    @ColumnDefault("1")
+    @Column(name = "next_instance_id", nullable = false)
+    private long nextInstanceId = 1;
+
+    @ColumnDefault("'[]'")
+    @Column(name = "unlocked_lineages_json", nullable = false, columnDefinition = "text")
+    private String unlockedLineagesJson = "[]";
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -130,6 +148,38 @@ public class PlayerSaveEntity {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getWeaponsJson() {
+        return weaponsJson;
+    }
+
+    public long getEquippedInstanceId() {
+        return equippedInstanceId;
+    }
+
+    public long getNextInstanceId() {
+        return nextInstanceId;
+    }
+
+    public String getUnlockedLineagesJson() {
+        return unlockedLineagesJson;
+    }
+
+    public void setWeaponsJson(String weaponsJson) {
+        this.weaponsJson = weaponsJson;
+    }
+
+    public void setEquippedInstanceId(long equippedInstanceId) {
+        this.equippedInstanceId = equippedInstanceId;
+    }
+
+    public void setNextInstanceId(long nextInstanceId) {
+        this.nextInstanceId = nextInstanceId;
+    }
+
+    public void setUnlockedLineagesJson(String unlockedLineagesJson) {
+        this.unlockedLineagesJson = unlockedLineagesJson;
     }
 
     public Long getVersion() {

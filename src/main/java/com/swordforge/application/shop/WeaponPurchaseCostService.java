@@ -43,7 +43,7 @@ public class WeaponPurchaseCostService {
     }
 
     public Map<String, Integer> findCost(String weaponId) {
-        Map<String, Integer> cost = costByWeaponId.get(weaponId);
+        Map<String, Integer> cost = costByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (cost == null) {
             throw new IllegalArgumentException("unknown purchase cost weapon id: " + weaponId);
         }

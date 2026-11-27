@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,13 +27,19 @@ public class EvolutionApiController {
     }
 
     @GetMapping("/preview/{weaponId}")
-    public ApiResponse<EvolutionService.EvolutionPreview> preview(@PathVariable String weaponId) {
-        return ApiResponse.ok(evolutionService.preview(weaponId));
+    public ApiResponse<EvolutionService.EvolutionPreview> preview(
+            @PathVariable String weaponId,
+            @RequestParam(required = false) String userId
+    ) {
+        if (userId != null && !userId.isBlank()) {
+            requestUserGuard.requireSelfOrAdmin(userId);
+        }
+        return ApiResponse.ok(evolutionService.preview(userId, weaponId));
     }
 
     @PostMapping("/attempt")
     public ApiResponse<EvolutionResponse> attempt(@Valid @RequestBody EvolutionAttemptRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
-        return ApiResponse.ok(EvolutionResponse.from(evolutionService.evolve(request.userId())));
+        return ApiResponse.ok(EvolutionResponse.from(evolutionService.evolve(request.userId(), request.materialInstanceIds())));
     }
 }

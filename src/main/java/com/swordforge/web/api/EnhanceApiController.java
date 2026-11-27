@@ -28,10 +28,10 @@ public class EnhanceApiController {
         requestUserGuard.requireSelfOrAdmin(request.userId());
         return ApiResponse.ok(enhanceService.preview(
                 request.userId(),
-                request.weaponId(),
+                enhanceService.resolveWeaponId(request.userId(), request.instanceId(), request.weaponId()),
                 request.useProtection(),
                 request.rateBoostItemId(),
-                request.supportWeapons()
+                request.supportInstanceIds()
         ));
     }
 
@@ -41,10 +41,10 @@ public class EnhanceApiController {
         return ApiResponse.ok(EnhanceAttemptResponse.from(
                 enhanceService.attempt(
                         request.userId(),
-                        request.weaponId(),
+                        enhanceService.resolveWeaponId(request.userId(), request.instanceId(), request.weaponId()),
                         request.useProtection(),
                         request.rateBoostItemId(),
-                        request.supportWeapons(),
+                        request.supportInstanceIds(),
                         null
                 )
         ));
