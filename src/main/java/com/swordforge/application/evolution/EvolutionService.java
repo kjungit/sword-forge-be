@@ -51,6 +51,7 @@ public class EvolutionService {
     public EvolutionPreview preview(String userId, String fromWeaponId) {
         EvolutionRequirementService.ResolvedRequirement requirement = evolutionRequirementService.resolve(fromWeaponId);
         List<Long> recommended = List.of();
+        List<RequirementStatus> checklist = new ArrayList<>();
         if (userId != null && !userId.isBlank()) {
             PlayerSaveData save = playerSaveService.getOrCreate(userId);
             try {
@@ -58,13 +59,23 @@ public class EvolutionService {
             } catch (IllegalArgumentException ex) {
                 recommended = List.of();
             }
+            List<WeaponInstance> spare = save.weapons().stream().filter(w -> weaponStorageService.isSpare(save, w)).toList();
+            for (Map.Entry<String, Integer> entry : requirement.requiredWeapons().entrySet()) {
+                checklist.add(new RequirementStatus("weapon", entry.getKey(), entry.getValue(),
+                        (int) spare.stream().filter(w -> matches(entry.getKey(), w)).count()));
+            }
+            for (Map.Entry<String, Integer> entry : requirement.requiredMaterials().entrySet()) {
+                checklist.add(new RequirementStatus("material", entry.getKey(), entry.getValue(),
+                        save.materials().getOrDefault(entry.getKey(), 0)));
+            }
         }
         return new EvolutionPreview(
                 requirement.fromWeaponId(),
                 requirement.toWeaponId(),
                 requirement.requiredWeapons(),
                 requirement.requiredMaterials(),
-                recommended
+                recommended,
+                List.copyOf(checklist)
         );
     }
 
@@ -185,6 +196,16 @@ public class EvolutionService {
         return List.copyOf(picked);
     }
 
+    /** Whether a spare instance satisfies one requirement key (exact id or {@code _or_higher} range). */
+    private boolean matches(String key, WeaponInstance weapon) {
+        WeaponDefinition candidate = weaponCatalogService.findById(weapon.weaponId());
+        if (!key.endsWith(OR_HIGHER)) {
+            return candidate.id().equals(weaponCatalogService.findById(key).id());
+        }
+        WeaponDefinition base = weaponCatalogService.findById(key.substring(0, key.length() - OR_HIGHER.length()));
+        return candidate.lineage().equals(base.lineage()) && candidate.grade() == base.grade() && candidate.stage() >= base.stage();
+    }
+
     private Map<String, Integer> deductMaterials(Map<String, Integer> currentMaterials, Map<String, Integer> cost) {
         Map<String, Integer> updated = new LinkedHashMap<>(currentMaterials);
         for (Map.Entry<String, Integer> entry : cost.entrySet()) {
@@ -215,8 +236,13 @@ public class EvolutionService {
             String toWeaponId,
             Map<String, Integer> requiredWeapons,
             Map<String, Integer> requiredMaterials,
-            List<Long> recommendedInstanceIds
+            List<Long> recommendedInstanceIds,
+            // With a user: per requirement, how many the player has (spare swords only: not equipped, locked or starter).
+            List<RequirementStatus> checklist
     ) {
+    }
+
+    public record RequirementStatus(String kind, String id, int required, int owned) {
     }
 
     public record EvolutionResult(

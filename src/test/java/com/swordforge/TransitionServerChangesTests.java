@@ -74,6 +74,11 @@ class TransitionServerChangesTests {
         saveWith(userId, "jade_normal_10", evolutionMaterials(),
                 Map.of("jade_normal_01", 1, "jade_normal_05", 1, "jade_normal_10", 1), List.of());
 
+        // The checklist counts spare swords only, so the equipped normal_10 does not count: 1 of 2.
+        EvolutionService.EvolutionPreview preview = evolutionService.preview(userId, "jade_normal_10");
+        Assertions.assertTrue(preview.recommendedInstanceIds().isEmpty());
+        Assertions.assertTrue(preview.checklist().contains(
+                new EvolutionService.RequirementStatus("weapon", "jade_normal_05_or_higher", 2, 1)));
         Assertions.assertThrows(IllegalArgumentException.class, () -> evolutionService.evolve(userId));
         Assertions.assertEquals("jade_normal_10", playerSaveService.getOrCreate(userId).currentWeaponId());
     }
@@ -212,6 +217,11 @@ class TransitionServerChangesTests {
 
         saveWith(userId, "jade_epic_05", materials,
                 Map.of("jade_normal_01", 1, "jade_epic_04", 1, "jade_epic_05", 1, "ember_rare_08", 1), List.of());
+        EvolutionService.EvolutionPreview preview = evolutionService.preview(userId, "jade_epic_05");
+        Assertions.assertEquals(2, preview.recommendedInstanceIds().size());
+        Assertions.assertTrue(preview.checklist().contains(new EvolutionService.RequirementStatus("weapon", "ember_rare_08", 1, 1)));
+        Assertions.assertTrue(preview.checklist().contains(new EvolutionService.RequirementStatus("material", "abyss_trace", 8, 8)));
+
         EvolutionService.EvolutionResult result = evolutionService.evolve(userId);
         Assertions.assertEquals("jade_legendary_01", result.toWeaponId());
         Assertions.assertEquals(Map.of("jade_epic_04", 1, "ember_rare_08", 1), result.consumedWeapons());
