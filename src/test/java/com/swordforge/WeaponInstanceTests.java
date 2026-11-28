@@ -5,7 +5,7 @@ import com.swordforge.application.save.PlayerSaveService;
 import com.swordforge.application.shop.WeaponPurchaseService;
 import com.swordforge.application.weapon.WeaponCatalogService;
 import com.swordforge.application.weapon.WeaponInventoryService;
-import com.swordforge.application.weapon.WeaponStorageService;
+import com.swordforge.application.weapon.StorageCapacityService;
 import com.swordforge.domain.enhance.EnhanceOutcome;
 import com.swordforge.domain.save.PlayerSaveData;
 import com.swordforge.domain.save.PlayerSaveEntity;
@@ -85,7 +85,8 @@ class WeaponInstanceTests {
                 .andExpect(jsonPath("$.data.equippedInstanceId").value(starter.instanceId()))
                 .andExpect(jsonPath("$.data.weapons[0].weaponId").value("jade_normal_01"))
                 .andExpect(jsonPath("$.data.weapons[0].form").value("base"))
-                .andExpect(jsonPath("$.data.storageLimit").value(WeaponStorageService.STORAGE_LIMIT))
+                .andExpect(jsonPath("$.data.storageLimit").value(StorageCapacityService.BASE_CAPACITY))
+                .andExpect(jsonPath("$.data.storage.adsToNextTier").value(10))
                 .andExpect(jsonPath("$.data.currentWeaponId").value("jade_normal_01"));
     }
 
@@ -122,7 +123,7 @@ class WeaponInstanceTests {
     void fullStorageDismantlesTheRemnant() {
         String userId = "instance-full";
         playerSaveService.upsert(legacySave(userId, "jade_normal_02", Map.of("gold", 1000),
-                Map.of("jade_normal_01", 1, "jade_normal_02", WeaponStorageService.STORAGE_LIMIT - 1), List.of()));
+                Map.of("jade_normal_01", 1, "jade_normal_02", StorageCapacityService.BASE_CAPACITY - 1), List.of()));
 
         EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_normal_02", false, 0.0);
 
@@ -130,14 +131,14 @@ class WeaponInstanceTests {
         Assertions.assertNull(result.remnant());
         Assertions.assertFalse(result.remnantDismantled().isEmpty());
         PlayerSaveData after = playerSaveService.getOrCreate(userId);
-        Assertions.assertEquals(WeaponStorageService.STORAGE_LIMIT, after.weapons().size());
+        Assertions.assertEquals(StorageCapacityService.BASE_CAPACITY, after.weapons().size());
         Assertions.assertTrue(after.materials().getOrDefault("cracked_iron_piece", 0) > 0);
     }
 
     @Test
     void destroyedRareFallsBackToTheGradeFloor() {
         String userId = "instance-floor";
-        PlayerSaveData seeded = playerSaveService.upsert(legacySave(userId, "jade_rare_03", Map.of("gold", 1000),
+        PlayerSaveData seeded = playerSaveService.upsert(legacySave(userId, "jade_rare_03", Map.of("gold", 1000, "blue_black_jade_fragment", 5),
                 Map.of("jade_normal_01", 1, "jade_rare_03", 1), List.of()));
         long destroyedId = seeded.equippedInstanceId();
         Assertions.assertTrue(seeded.discoveredWeaponIds().contains("jade_rare_03"));
@@ -219,7 +220,7 @@ class WeaponInstanceTests {
                                 + ",\"supportInstanceIds\":[" + support + "]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.weaponId").value("jade_rare_01"))
-                .andExpect(jsonPath("$.data.supportBonus").value(0.03));
+                .andExpect(jsonPath("$.data.supportBonus").value(0.02));
     }
 
     @Test
@@ -255,6 +256,48 @@ class WeaponInstanceTests {
         Assertions.assertEquals(
                 written.weapons().stream().map(WeaponInstance::instanceId).toList(),
                 playerSaveService.getOrCreate(userId).weapons().stream().map(WeaponInstance::instanceId).toList());
+    }
+
+    @Autowired
+    private StorageCapacityService storageCapacityService;
+
+    @Test
+    void storageCapacityGrowsWithAdsRewardsAndPurchase() {
+        String userId = "instance-storage";
+        playerSaveService.getOrCreate(userId);
+        Assertions.assertEquals(30, capacity(userId));
+        for (int i = 0; i < 9; i++) {
+            storageCapacityService.recordAdWatched(userId);
+        }
+        Assertions.assertEquals(30, capacity(userId));
+        storageCapacityService.recordAdWatched(userId);            // 10 ads
+        Assertions.assertEquals(60, capacity(userId));
+        for (int i = 0; i < 20; i++) {
+            storageCapacityService.recordAdWatched(userId);        // 30 ads
+        }
+        Assertions.assertEquals(100, capacity(userId));
+        storageCapacityService.grantBonusSlots(userId, 20);         // free path stops at 100
+        Assertions.assertEquals(100, capacity(userId));
+        storageCapacityService.applyPurchase(userId);
+        Assertions.assertEquals(200, capacity(userId));
+
+        String other = "instance-storage-bonus";
+        playerSaveService.getOrCreate(other);
+        storageCapacityService.grantBonusSlots(other, 10);
+        Assertions.assertEquals(40, capacity(other));
+    }
+
+    @Test
+    void exchangeIsRejectedWhenStorageIsFull() {
+        String userId = "instance-storage-full";
+        playerSaveService.upsert(legacySave(userId, "jade_normal_01", Map.of("gold", 1000, "cracked_iron_piece", 100),
+                Map.of("jade_normal_01", 1, "jade_normal_02", StorageCapacityService.BASE_CAPACITY - 1), List.of()));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> weaponPurchaseService.purchase(userId, "jade_normal_02"));
+    }
+
+    private int capacity(String userId) {
+        return StorageCapacityService.capacityOf(playerSaveService.getOrCreate(userId).storage());
     }
 
     private List<Long> idsOf(String userId, String weaponId) {

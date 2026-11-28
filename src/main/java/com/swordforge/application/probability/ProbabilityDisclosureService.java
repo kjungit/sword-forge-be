@@ -18,7 +18,6 @@ public class ProbabilityDisclosureService {
 
     private static final double PITY_STACK_RATE_BONUS = 0.02;
     private static final double MAX_PITY_RATE_BONUS = 0.20;
-    private static final double PROTECTION_RATE_BONUS = 0.05;
 
     private final WeaponCatalogService weaponCatalogService;
     private final EnhanceTableService enhanceTableService;
@@ -65,13 +64,13 @@ public class ProbabilityDisclosureService {
             pityStack = save.pityStacks().getOrDefault(pityKey, 0);
         }
         double pityBonus = Math.min(MAX_PITY_RATE_BONUS, pityStack * PITY_STACK_RATE_BONUS);
-        boolean itemBoostAllowed = enhancementAvailable && weapon.grade() != Grade.NORMAL;
-        boolean effectiveProtection = itemBoostAllowed && useProtection;
-        String effectiveRateBoostItemId = itemBoostAllowed ? rateBoostItemId : null;
-        double protectionBonus = effectiveProtection ? PROTECTION_RATE_BONUS : 0.0;
+        // Items apply to every grade. Protection prevents destruction and does not change the rate.
+        boolean effectiveProtection = enhancementAvailable && useProtection;
+        String effectiveRateBoostItemId = enhancementAvailable ? rateBoostItemId : null;
+        double protectionBonus = 0.0;
         double rateBoostBonus = rateBoostBonus(effectiveRateBoostItemId);
         double adjustedSuccessRate = enhancementAvailable
-                ? Math.min(1.0, table.successRate() + pityBonus + protectionBonus + rateBoostBonus)
+                ? Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus)
                 : 0.0;
         int goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0;
 

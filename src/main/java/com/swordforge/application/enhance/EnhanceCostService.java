@@ -25,6 +25,7 @@ public class EnhanceCostService {
     private final WeaponCatalogService weaponCatalogService;
     private Map<String, Integer> costByWeaponId = Map.of();
     private Map<String, Integer> investedGoldByWeaponId = Map.of();
+    private Map<String, Map<String, Integer>> materialsByWeaponId = Map.of();
 
     public EnhanceCostService(ObjectMapper objectMapper, WeaponCatalogService weaponCatalogService) {
         this.objectMapper = objectMapper;
@@ -36,13 +37,16 @@ public class EnhanceCostService {
         try (InputStream inputStream = new ClassPathResource("data/enhance_costs.json").getInputStream()) {
             List<EnhanceCostDefinition> definitions = objectMapper.readValue(inputStream, COST_LIST_TYPE);
             LinkedHashMap<String, Integer> indexed = new LinkedHashMap<>();
+            LinkedHashMap<String, Map<String, Integer>> materials = new LinkedHashMap<>();
             for (EnhanceCostDefinition definition : definitions) {
+                materials.put(definition.weaponId(), definition.materials());
                 if (indexed.containsKey(definition.weaponId())) {
                     throw new IllegalStateException("duplicate enhance cost weapon id: " + definition.weaponId());
                 }
                 indexed.put(definition.weaponId(), definition.goldCost());
             }
             costByWeaponId = Map.copyOf(indexed);
+            materialsByWeaponId = Map.copyOf(materials);
             investedGoldByWeaponId = calculateInvestedGold(indexed);
         } catch (IOException ex) {
             throw new IllegalStateException("failed to load enhance costs", ex);
@@ -55,6 +59,11 @@ public class EnhanceCostService {
             throw new IllegalArgumentException("unknown enhance cost weapon id: " + weaponId);
         }
         return cost;
+    }
+
+    /** Materials consumed by one enhancement attempt of this sword (empty if none). */
+    public Map<String, Integer> findMaterialCost(String weaponId) {
+        return materialsByWeaponId.getOrDefault(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId), Map.of());
     }
 
     public int investedGoldFor(String weaponId) {

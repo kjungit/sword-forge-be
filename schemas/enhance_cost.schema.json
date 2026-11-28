@@ -7,6 +7,10 @@
   "required": ["weaponId", "goldCost"],
   "properties": {
     "weaponId": { "type": "string", "minLength": 1 },
-    "goldCost": { "type": "integer", "minimum": 0 }
+    "goldCost": { "type": "integer", "minimum": 0 },
+    "materials": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 1 }
+    }
   }
 }

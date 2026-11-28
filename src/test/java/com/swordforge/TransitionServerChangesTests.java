@@ -141,16 +141,16 @@ class TransitionServerChangesTests {
     @Test
     void supportSwordsRaiseTheThresholdAndAreConsumedOnFailure() {
         String userId = "transition-support";
-        saveWith(userId, "jade_rare_01", Map.of("gold", 1000),
+        saveWith(userId, "jade_rare_01", Map.of("gold", 1000, "blue_black_jade_fragment", 5),
                 Map.of("jade_normal_01", 1, "jade_normal_10", 1, "jade_rare_01", 1, "jade_rare_06", 1), List.of());
 
         EnhanceService.EnhanceResult result = enhanceService.attempt(
                 userId, "jade_rare_01", false, null,
                 List.of(idOf(userId, "jade_rare_06"), idOf(userId, "jade_normal_10")), 0.99);
 
-        // base 0.82 + rare_06 (same grade, 6 x 0.5%p) + normal_10 (one grade lower, 10 x 0.2%p)
-        Assertions.assertEquals(0.87, result.successThreshold(), 0.0001);
-        Assertions.assertEquals(0.05, result.supportBonus(), 0.0001);
+        // base 0.82 + 2 support swords x 2%p (same grade and one grade lower both count)
+        Assertions.assertEquals(0.86, result.successThreshold(), 0.0001);
+        Assertions.assertEquals(0.04, result.supportBonus(), 0.0001);
         Map<String, Integer> inventory = playerSaveService.getOrCreate(userId).weaponInventory();
         Assertions.assertFalse(inventory.containsKey("jade_rare_06"));
         Assertions.assertFalse(inventory.containsKey("jade_normal_10"));
@@ -165,8 +165,8 @@ class TransitionServerChangesTests {
         List<Long> rare08 = idsOf(userId, "jade_rare_08");
         EnhanceService.EnhancePreview preview =
                 enhanceService.preview(userId, "jade_rare_01", false, null, rare08.subList(0, 3));
-        Assertions.assertEquals(0.10, preview.supportBonus(), 0.0001);
-        Assertions.assertEquals(0.92, preview.adjustedSuccessRate(), 0.0001);
+        Assertions.assertEquals(0.06, preview.supportBonus(), 0.0001);
+        Assertions.assertEquals(0.88, preview.adjustedSuccessRate(), 0.0001);
 
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> enhanceService.preview(userId, "jade_rare_01", false, null, rare08));
@@ -174,6 +174,31 @@ class TransitionServerChangesTests {
                 () -> enhanceService.preview(userId, "jade_rare_01", false, null, List.of(idOf(userId, "jade_normal_01"))));
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> enhanceService.preview(userId, "jade_rare_01", false, null, List.of(idOf(userId, "jade_rare_01"))));
+    }
+
+    @Test
+    void previewBreaksDownTheRateAndEnhanceConsumesMaterials() {
+        String userId = "transition-breakdown";
+        saveWith(userId, "jade_normal_07", Map.of("gold", 100, "cracked_iron_piece", 4),
+                Map.of("jade_normal_01", 1, "jade_normal_07", 1, "jade_normal_05", 1), List.of());
+        playerSaveService.upsert(playerSaveService.getOrCreate(userId).withPityStacks(Map.of("normal", 2)));
+
+        EnhanceService.EnhancePreview preview = enhanceService.preview(
+                userId, "jade_normal_07", false, null, List.of(idOf(userId, "jade_normal_05")));
+        double sum = preview.rateBreakdown().stream().mapToDouble(EnhanceService.RateComponent::value).sum();
+        Assertions.assertEquals(preview.adjustedSuccessRate(), sum, 0.0001);
+        Assertions.assertEquals(List.of("base", "pity", "forge", "boost", "support"),
+                preview.rateBreakdown().stream().map(EnhanceService.RateComponent::key).toList());
+        Assertions.assertEquals(0.04, preview.pityBonus(), 0.0001);
+        Assertions.assertEquals(1.0 - preview.adjustedSuccessRate(), preview.destroyChance(), 0.0001);
+        Assertions.assertEquals(Map.of("cracked_iron_piece", 3), preview.materialCost());
+
+        EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_normal_07", false, null, 0.0);
+        Assertions.assertEquals(1, result.remainingMaterials().get("cracked_iron_piece"));
+
+        // Not enough material for the next attempt (normal_08 also costs 3).
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> enhanceService.attempt(userId, "jade_normal_08", false, null, 0.0));
     }
 
     @Test

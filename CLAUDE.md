@@ -10,6 +10,7 @@ Sword Forge는 검을 확률로 강화하는 세로형 모바일 게임이다. �
 | `.docs/unity-transition/README.md` | 전환 요약: 결정 표, 서버 작업 순서, 유니티 주의점, 형태 등급·도감, 그림 규칙 |
 | `.docs/unity-transition/plan/00_전환_기획서.md` | 전체 기획 (결정 요약, 서버 작업 목록, 유니티 점검, 로드맵, 리스크) |
 | `.docs/unity-transition/plan/01~06_*.md` | 세계관·아트, 검 81종, 주문서·재료·옵션, 레이드·사냥터, 대장간·미니게임, UI |
+| `.docs/unity-transition/plan/08_화면_대응.md` | 폰·폴드·태블릿 화면 대응, 넓은 배경 규격 384×480 |
 | `.docs/unity-transition/plan/07_검_인스턴스_API.md` | 계열 ID + 검 인스턴스 설계 (서버 다음 작업 2·3) |
 | `.docs/unity-transition/SERVER_CHANGES.md` | 전환 작업 중 이미 고친 서버 변경과 검증 결과 |
 | `.docs/API_SPEC.md`, `.docs/SYSTEM_RULES.md`, `.docs/ECONOMY_DESIGN.md` | 기존 API·규칙·경제 문서 |
@@ -48,7 +49,7 @@ Swagger: `http://localhost:8080/swagger-ui.html`. 보안이 켜진 상태의 변
 ## 지금 상태 (2026-11-27)
 
 - 2026-11-27 `dev`에 커밋·푸시함: 404/403 수정, 진화 재료 순서·잠금 제외, 레어→에픽 지정 검, 강화 보조 재료(`supportWeapons`), 분해 API. 내용은 `SERVER_CHANGES.md`. `./gradlew test` 64개 전부 통과(2026-11-27, `TransitionServerChangesTests` 포함).
-- 픽셀 그림(PNG 885장): 검 240, 아이콘, UI, 적 24종(동작 클립), 보스 8종(부품 리그 10개), 봉인석(1지역), 배경, 시설, 이펙트, 앱 아이콘·스플래시. 그림은 모두 새 그림체로 완료(봉인석 8지역, 디테일 배경 8지역+대장간·미니게임 3, 시설 12). 소리는 아직 없음. 목록: `.docs/unity-transition/art/ASSET_LIST.md`
+- 픽셀 그림(PNG 885장): 검 240, 아이콘, UI, 적 24종(동작 클립), 보스 8종(부품 리그 10개), 봉인석(1지역), 배경, 시설, 이펙트, 앱 아이콘·스플래시. 그림은 모두 새 그림체로 완료(봉인석 8지역, 디테일 배경 8지역+대장간·미니게임 3, 시설 12). 봉인터(홈) 큰 검: `Resources/Art/HeroSwords/`(240장, 각도별 포즈 9프레임) + `HeroSword.cs`/`HeroSwordGlint.shader`, 규칙 `art/ANIMATION.md` ‘메인 화면 큰 검’. 시간대 배경: `Backgrounds/Regions/{지역}_{dusk|night|dawn}.png`. 검별 이펙트: 81자루 × 베기·타격·치명타·새 검 공개(+영웅·전설 오라), `SwordEffects.Play(swordId, clip, pos)`, 데이터 `Resources/Data/sword_effects.json`, 규칙 `art/ANIMATION.md`. 소리: 효과음 66개(WAV, 검 계열·등급별 베기·타격·치명타 36개 포함)와 임시 배경음 4곡(OGG)이 `Assets/Resources/Audio/`에 있고, 재생은 `SoundBank.Play("sfx_hammer")` / `SoundBank.Music("bgm_battle")`. 목록: `.docs/unity-transition/art/AUDIO.md`. 목록: `.docs/unity-transition/art/ASSET_LIST.md`
 - 화면 시안(1080×2340): `.docs/unity-transition/art/sheets/screen_*.png` (홈, 레이드 3, 강화 3, 대장간, 보관함 4, 상점 3, 팝업 6). 배치 기준: 배경·캐릭터 180×390 ×6, UI 360×780 ×3, 글꼴 갈무리
 - 움직임 규칙: `.docs/unity-transition/art/ANIMATION.md`. 작은 적은 프레임(`EnemyAnimator`), 보스는 부품 컷아웃(`BossPuppet` + rig JSON), 검은 코드 트윈, 배경은 겹 레이어(`ParallaxLayer`). 적 24종·보스 8종 모두 새 그림체로 완료
 - Unity 프로젝트: `~/Documents/sword-forge-unity` (Unity 6000.3.29f1 LTS, Universal 2D, 비공개 저장소 `github.com/kjungit/sword-forge-unity`). `ApiClient`로 세이브 불러오기·강화 1회를 실제 서버와 확인함(2026-11-27, 씬 `Assets/Scenes/EnhanceProbe.unity`).
@@ -75,7 +76,7 @@ Unity (새 저장소에서):
 
 - 딕셔너리 응답이 많다 → `com.unity.nuget.newtonsoft-json`.
 - 폰에서 `127.0.0.1`은 폰 자신이다. 개발 중에는 맥의 내부 IP(안드로이드 에뮬레이터는 `10.0.2.2`)와 'Allow downloads over HTTP'.
-- `Screen.safeArea`로 노치를 피한다. 세로 430×932 기준.
+- `Screen.safeArea`로 노치를 피한다. UI 기준 1080×2340, 넓은 화면(폴드 펼침·태블릿)은 가운데 열.
 - 검 그림: `SwordSprites.Get("jade_rare_04", "grand")`. 그 밖: `GameArt.Material("abyss_trace")`, `GameArt.Enemy("dust_wraith")[GameArt.EnemyHit]`, `GameArt.Region(3)`.
-- 모든 그림 PPU 16, Point 필터. Pixel Perfect Camera는 Assets PPU 16, 기준 180×320(1080×1920에서 ×6). 정수 배율로만 키운다. 임포트 설정·프레임 자르기·9-slice는 `PixelArtImporter.cs`가 한다.
+- 모든 그림 PPU 16, Point 필터. Pixel Perfect Camera는 Assets PPU 16, 기준 180×390(1080×2340에서 ×6). 정수 배율로만 키운다. 기기별 대응은 `plan/08_화면_대응.md`. 임포트 설정·프레임 자르기·9-slice는 `PixelArtImporter.cs`가 한다.
 - 시간(방치 보상, 입장 횟수)은 서버 기준. 레이드 피해량은 서버가 계산하고 클라이언트는 연출만 한다.

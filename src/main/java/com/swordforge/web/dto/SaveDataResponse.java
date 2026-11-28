@@ -1,6 +1,6 @@
 package com.swordforge.web.dto;
 
-import com.swordforge.application.weapon.WeaponStorageService;
+import com.swordforge.application.weapon.StorageCapacityService;
 import com.swordforge.domain.save.PlayerSaveData;
 import com.swordforge.domain.weapon.WeaponInstance;
 
@@ -17,7 +17,9 @@ public record SaveDataResponse(
         long equippedInstanceId,
         String currentWeaponId,
         List<WeaponInstance> weapons,
+        // Current capacity for this player (base 30, raised by ads, missions/codex, purchase; max 200).
         int storageLimit,
+        StorageInfo storage,
         List<String> unlockedLineages,
         Map<String, Integer> materials,
         Map<String, Integer> specialItems,
@@ -29,13 +31,26 @@ public record SaveDataResponse(
         Map<String, Integer> pityStacks,
         Instant updatedAt
 ) {
+    public record StorageInfo(int adsWatched, int adsToNextTier, int bonusSlots, boolean purchased, int maxCapacity) {
+        static StorageInfo from(com.swordforge.domain.save.StorageState state) {
+            return new StorageInfo(
+                    state.adsWatched(),
+                    StorageCapacityService.adsToNextTier(state),
+                    state.bonusSlots(),
+                    state.purchased(),
+                    StorageCapacityService.MAX_CAPACITY
+            );
+        }
+    }
+
     public static SaveDataResponse from(PlayerSaveData saveData) {
         return new SaveDataResponse(
                 saveData.userId(),
                 saveData.equippedInstanceId(),
                 saveData.currentWeaponId(),
                 saveData.weapons(),
-                WeaponStorageService.STORAGE_LIMIT,
+                StorageCapacityService.capacityOf(saveData.storage()),
+                StorageInfo.from(saveData.storage()),
                 saveData.unlockedLineages(),
                 saveData.materials(),
                 saveData.specialItems(),

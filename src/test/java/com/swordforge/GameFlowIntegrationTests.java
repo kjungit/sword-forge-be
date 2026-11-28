@@ -474,13 +474,13 @@ class GameFlowIntegrationTests {
     }
 
     @Test
-    void normalEnhanceIgnoresProtectionAndBoostItems() {
+    void normalEnhanceUsesBasicProtectionAndBoostItems() {
         String userId = "normal-gold-only-user";
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_normal_01",
                 Map.of("gold", 20),
-                Map.of(),
+                Map.of("basic_protection_ticket", 1, "enhance_rate_boost_10", 1),
                 Map.of("jade_normal_01", 1),
                 List.of("jade_normal_01"),
                 List.of("jade_normal_01"),
@@ -494,13 +494,19 @@ class GameFlowIntegrationTests {
                 userId,
                 "jade_normal_01",
                 true,
-                "enhance_rate_boost_10",
+                null,
                 0.99
         );
 
-        Assertions.assertEquals("fail_destroyed", result.outcome().name().toLowerCase());
-        Assertions.assertFalse(result.protectionUsed());
+        // Items apply to every grade: normal swords use the basic protection ticket.
+        Assertions.assertEquals("protected_fail", result.outcome().name().toLowerCase());
+        Assertions.assertTrue(result.protectionUsed());
         Assertions.assertNull(result.rateBoostItemId());
+        Assertions.assertEquals(Map.of("enhance_rate_boost_10", 1), playerSaveService.getOrCreate(userId).specialItems());
+        // The boost also applies to normal swords (97% + 10% capped at 100%).
+        EnhanceService.EnhancePreview boosted = enhanceService.preview(userId, "jade_normal_01", false, "enhance_rate_boost_10");
+        Assertions.assertEquals(1.0, boosted.adjustedSuccessRate(), 0.0001);
+        Assertions.assertEquals(0.0, boosted.destroyChance(), 0.0001);
         Assertions.assertEquals(19, result.remainingGold());
         Assertions.assertTrue(result.remainingMaterials().containsKey("gold"));
     }
@@ -511,7 +517,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -526,8 +532,12 @@ class GameFlowIntegrationTests {
 
         Assertions.assertFalse(preview.useProtectionAvailable());
         Assertions.assertFalse(preview.canAfford());
-        Assertions.assertEquals("middle_protection_ticket", preview.requiredItems().get(0).resourceId());
+        Assertions.assertTrue(preview.requiredItems().stream().anyMatch(item -> item.resourceId().equals("middle_protection_ticket")));
+        // Rare+ enhancement is gold-only until hunting supplies grade materials (only normal swords cost materials).
+        Assertions.assertTrue(preview.materialCost().isEmpty());
+        Assertions.assertEquals(1, preview.missingResources().size());
         Assertions.assertEquals("middle_protection_ticket", preview.missingResources().get(0).resourceId());
+        Assertions.assertEquals(0.0, preview.destroyChance(), 0.0001);
     }
 
     @Test
@@ -583,9 +593,9 @@ class GameFlowIntegrationTests {
                 .andExpect(jsonPath("$.data.baseSuccessRate").value(0.58))
                 .andExpect(jsonPath("$.data.pityStack").value(3))
                 .andExpect(jsonPath("$.data.pityBonus").value(0.06))
-                .andExpect(jsonPath("$.data.protectionBonus").value(0.05))
+                .andExpect(jsonPath("$.data.protectionBonus").value(0.0))
                 .andExpect(jsonPath("$.data.rateBoostBonus").value(0.1))
-                .andExpect(jsonPath("$.data.adjustedSuccessRate").value(closeTo(0.79, 0.0001)));
+                .andExpect(jsonPath("$.data.adjustedSuccessRate").value(closeTo(0.74, 0.0001)));
     }
 
     @Test
@@ -598,15 +608,15 @@ class GameFlowIntegrationTests {
     }
 
     @Test
-    void probabilityEndpointIgnoresNormalGradeItems() throws Exception {
+    void probabilityEndpointAppliesItemsToNormalGrade() throws Exception {
         mockMvc.perform(get("/api/v1/probabilities/enhance/{weaponId}", "jade_normal_01")
                         .param("useProtection", "true")
                         .param("rateBoostItemId", "enhance_rate_boost_10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.protectionSelected").value(false))
+                .andExpect(jsonPath("$.data.protectionSelected").value(true))
                 .andExpect(jsonPath("$.data.protectionBonus").value(0.0))
-                .andExpect(jsonPath("$.data.rateBoostBonus").value(0.0))
-                .andExpect(jsonPath("$.data.adjustedSuccessRate").value(0.97));
+                .andExpect(jsonPath("$.data.rateBoostBonus").value(0.1))
+                .andExpect(jsonPath("$.data.adjustedSuccessRate").value(1.0));
     }
 
     @Test
@@ -615,7 +625,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -642,7 +652,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -672,7 +682,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of("middle_protection_ticket", 1),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -763,7 +773,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_07",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of("enhance_rate_boost_10", 1),
                 Map.of("jade_normal_01", 1, "jade_rare_07", 1),
                 List.of("jade_normal_01", "jade_rare_07"),
@@ -813,7 +823,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -831,7 +841,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100),
+                Map.of("gold", 100, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),

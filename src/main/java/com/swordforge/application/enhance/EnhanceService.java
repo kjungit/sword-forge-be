@@ -113,8 +113,9 @@ public class EnhanceService {
         boolean effectiveProtection = enhancementAvailable && useProtection && protectionApplicable;
         SpecialItemDefinition rateBoostItem = resolveRateBoostItem(weapon, rateBoostItemId);
         double rateBoostBonus = rateBoostBonus(rateBoostItem);
+        // Protection only prevents destruction; it does not change the success rate.
         double adjustedSuccessRate = enhancementAvailable
-                ? Math.min(1.0, table.successRate() + pityBonus + (effectiveProtection ? 0.05 : 0.0) + rateBoostBonus)
+                ? Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus)
                 : 0.0;
         double supportBonus = 0.0;
         if (save != null && enhancementAvailable && supportInstanceIds != null && !supportInstanceIds.isEmpty()) {
@@ -122,12 +123,22 @@ public class EnhanceService {
             adjustedSuccessRate = enhanceSupportService.applyBonus(adjustedSuccessRate, supportBonus);
         }
         int goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0;
-        List<ResourceRequirement> requiredItems = requiredItems(effectiveProtection, protectionItemId, rateBoostItem);
+        Map<String, Integer> materialCost = enhancementAvailable ? enhanceCostService.findMaterialCost(weaponId) : Map.of();
+        List<ResourceRequirement> requiredItems = requiredItems(effectiveProtection, protectionItemId, rateBoostItem, materialCost);
         List<MissingResource> missingResources = missingResources(save, goldCost, requiredItems);
         boolean canAfford = missingResources.isEmpty();
         String failureResult = !enhancementAvailable
                 ? "requires_evolution_or_no_next"
                 : (effectiveProtection ? "protected_fail" : "fail_destroyed");
+        double failChance = enhancementAvailable ? Math.max(0.0, 1.0 - adjustedSuccessRate) : 0.0;
+        List<RateComponent> rateBreakdown = enhancementAvailable
+                ? List.of(
+                        new RateComponent("base", table.successRate()),
+                        new RateComponent("pity", pityBonus),
+                        new RateComponent("forge", 0.0), // forge facility levels are not implemented yet
+                        new RateComponent("boost", rateBoostBonus),
+                        new RateComponent("support", adjustedSuccessRate - Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus)))
+                : List.of();
         return new EnhancePreview(
                 weapon.id(),
                 nextWeaponId,
@@ -147,7 +158,12 @@ public class EnhanceService {
                 pityKey,
                 pityStack,
                 pityBonus,
-                supportBonus
+                supportBonus,
+                materialCost,
+                rateBreakdown,
+                failChance,
+                effectiveProtection ? 0.0 : failChance,
+                protectionItemId
         );
     }
 
@@ -190,6 +206,7 @@ public class EnhanceService {
         }
         String nextWeaponId = resolveNextWeaponId(weapon);
         int goldCost = enhanceCostService.findCost(weaponId);
+        Map<String, Integer> materialCost = enhanceCostService.findMaterialCost(weaponId);
         String pityKey = weapon.grade().code();
         int pityStackBefore = currentSave.pityStacks().getOrDefault(pityKey, 0);
         double pityBonus = Math.min(MAX_PITY_RATE_BONUS, pityStackBefore * PITY_STACK_RATE_BONUS);
@@ -197,7 +214,7 @@ public class EnhanceService {
         SpecialItemDefinition rateBoostItem = resolveRateBoostItem(weapon, rateBoostItemId);
         String protectionItemId = protectionItemIdFor(weapon.grade());
         boolean effectiveProtection = useProtection && protectionItemId != null;
-        double rateBonus = pityBonus + (effectiveProtection ? 0.05 : 0.0);
+        double rateBonus = pityBonus;
         if (rateBoostItem != null) {
             rateBonus += rateBoostBonus(rateBoostItem);
         }
@@ -214,6 +231,11 @@ public class EnhanceService {
         if (playerSaveService.goldOf(currentSave.materials()) < goldCost) {
             throw new IllegalArgumentException("not enough gold");
         }
+        for (Map.Entry<String, Integer> cost : materialCost.entrySet()) {
+            if (currentSave.materials().getOrDefault(cost.getKey(), 0) < cost.getValue()) {
+                throw new IllegalArgumentException("not enough materials: " + cost.getKey());
+            }
+        }
 
         EnhanceOutcome outcome = roll < successThreshold
                 ? EnhanceOutcome.SUCCESS
@@ -229,7 +251,9 @@ public class EnhanceService {
             // Support swords are consumed whatever the outcome.
             PlayerSaveData base = weaponStorageService.remove(save, support.supportInstanceIds());
             Map<String, Integer> materials = playerSaveService.mergeMaterials(
-                    playerSaveService.spendGold(base.materials(), goldCost), failureRewards);
+                    playerSaveService.spendGold(base.materials(), goldCost), negate(materialCost));
+            materials = playerSaveService.mergeMaterials(materials, failureRewards);
+            materials = dropEmpty(materials);
             Map<String, Integer> updatedSpecialItems = effectiveProtection
                     ? removeItemCount(base.specialItems(), protectionItemId, 1)
                     : base.specialItems();
@@ -317,7 +341,7 @@ public class EnhanceService {
                 userId,
                 "enhance_cost",
                 weaponId,
-                Map.of(PlayerSaveService.GOLD_MATERIAL_ID, -goldCost),
+                costDeltas(goldCost, materialCost),
                 updated.materials(),
                 Map.of("weaponId", weaponId, "outcome", outcome.name().toLowerCase())
         );
@@ -387,7 +411,7 @@ public class EnhanceService {
 
     private String protectionItemIdFor(Grade grade) {
         return switch (grade) {
-            case NORMAL -> null;
+            case NORMAL -> "basic_protection_ticket";
             case RARE -> "middle_protection_ticket";
             case EPIC -> "advanced_protection_ticket";
             case LEGENDARY -> "legendary_protection_ticket";
@@ -413,7 +437,7 @@ public class EnhanceService {
     }
 
     private SpecialItemDefinition resolveRateBoostItem(WeaponDefinition weapon, String rateBoostItemId) {
-        if (weapon.grade() == Grade.NORMAL || rateBoostItemId == null || rateBoostItemId.isBlank()) {
+        if (rateBoostItemId == null || rateBoostItemId.isBlank()) {
             return null;
         }
         return specialItemCatalogService.findById(rateBoostItemId);
@@ -422,9 +446,13 @@ public class EnhanceService {
     private List<ResourceRequirement> requiredItems(
             boolean effectiveProtection,
             String protectionItemId,
-            SpecialItemDefinition rateBoostItem
+            SpecialItemDefinition rateBoostItem,
+            Map<String, Integer> materialCost
     ) {
         List<ResourceRequirement> requiredItems = new ArrayList<>();
+        for (Map.Entry<String, Integer> cost : materialCost.entrySet()) {
+            requiredItems.add(new ResourceRequirement("material", cost.getKey(), cost.getValue()));
+        }
         if (effectiveProtection && protectionItemId != null) {
             requiredItems.add(new ResourceRequirement("special_item", protectionItemId, 1));
         }
@@ -514,6 +542,28 @@ public class EnhanceService {
         return nextWeaponId;
     }
 
+    private static Map<String, Integer> costDeltas(int goldCost, Map<String, Integer> materialCost) {
+        Map<String, Integer> deltas = new LinkedHashMap<>(negate(materialCost));
+        deltas.put(PlayerSaveService.GOLD_MATERIAL_ID, -goldCost);
+        return deltas;
+    }
+
+    private static Map<String, Integer> negate(Map<String, Integer> values) {
+        Map<String, Integer> negated = new LinkedHashMap<>();
+        values.forEach((key, value) -> negated.put(key, -value));
+        return negated;
+    }
+
+    private static Map<String, Integer> dropEmpty(Map<String, Integer> values) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        values.forEach((key, value) -> {
+            if (value != null && value > 0) {
+                result.put(key, value);
+            }
+        });
+        return Map.copyOf(result);
+    }
+
     private String writeDetailsJson(Map<String, Object> value) {
         try {
             return objectMapper.writeValueAsString(new LinkedHashMap<>(value));
@@ -541,8 +591,19 @@ public class EnhanceService {
             String pityKey,
             int pityStack,
             double pityBonus,
-            double supportBonus
+            double supportBonus,
+            Map<String, Integer> materialCost,
+            // Parts of adjustedSuccessRate, in display order: base, pity, forge, boost, support.
+            List<RateComponent> rateBreakdown,
+            // 1 - adjustedSuccessRate. A failure always destroys the sword unless protection is used.
+            double failChance,
+            // failChance without protection, 0 with it.
+            double destroyChance,
+            String protectionItemId
     ) {
+    }
+
+    public record RateComponent(String key, double value) {
     }
 
     public record EnhanceResult(

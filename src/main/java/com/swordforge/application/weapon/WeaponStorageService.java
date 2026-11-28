@@ -28,8 +28,8 @@ import java.util.Set;
 @Service
 public class WeaponStorageService {
 
-    /** Storage cap. A full storage dismantles the remnant an enhancement would leave instead of blocking it. */
-    public static final int STORAGE_LIMIT = 300;
+    // Capacity is per player (StorageCapacityService). A full storage dismantles the remnant an enhancement
+    // would leave instead of blocking the enhancement.
 
     private final WeaponCatalogService weaponCatalogService;
 
@@ -117,7 +117,8 @@ public class WeaponStorageService {
                 normalizeIds(save.discoveredWeaponIds()),
                 highest,
                 save.pityStacks(),
-                save.updatedAt() == null ? Instant.now() : save.updatedAt()
+                save.updatedAt() == null ? Instant.now() : save.updatedAt(),
+                save.storage()
         );
         // Starters and anything equipped count as discovered and exchangeable.
         List<String> discovered = new ArrayList<>(normalized.discoveredWeaponIds());
@@ -131,7 +132,7 @@ public class WeaponStorageService {
         return new PlayerSaveData(normalized.userId(), normalized.equippedInstanceId(), normalized.weapons(),
                 normalized.nextInstanceId(), normalized.unlockedLineages(), normalized.materials(),
                 normalized.specialItems(), shop, discovered, normalized.highestReachedWeaponId(),
-                normalized.pityStacks(), normalized.updatedAt());
+                normalized.pityStacks(), normalized.updatedAt(), normalized.storage());
     }
 
     /** Adds a new base-form instance and returns the save plus the new instance. */
@@ -166,7 +167,7 @@ public class WeaponStorageService {
     }
 
     public boolean isFull(PlayerSaveData save) {
-        return save.weapons().size() >= STORAGE_LIMIT;
+        return save.weapons().size() >= StorageCapacityService.capacityOf(save.storage());
     }
 
     /**

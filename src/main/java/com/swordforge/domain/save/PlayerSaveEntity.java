@@ -64,6 +64,10 @@ public class PlayerSaveEntity {
     @Column(name = "unlocked_lineages_json", nullable = false, columnDefinition = "text")
     private String unlockedLineagesJson = "[]";
 
+    @ColumnDefault("'{}'")
+    @Column(name = "storage_json", nullable = false, columnDefinition = "text")
+    private String storageJson = "{}";
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -180,6 +184,14 @@ public class PlayerSaveEntity {
 
     public void setUnlockedLineagesJson(String unlockedLineagesJson) {
         this.unlockedLineagesJson = unlockedLineagesJson;
+    }
+
+    public String getStorageJson() {
+        return storageJson;
+    }
+
+    public void setStorageJson(String storageJson) {
+        this.storageJson = storageJson;
     }
 
     public Long getVersion() {

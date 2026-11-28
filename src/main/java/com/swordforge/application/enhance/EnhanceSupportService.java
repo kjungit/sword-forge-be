@@ -16,9 +16,9 @@ import java.util.List;
  * <p>Rules (draft values, tune with the balance simulator):
  * <ul>
  *   <li>At most {@value #MAX_SUPPORT_WEAPONS} swords per attempt, any lineage.</li>
- *   <li>Same grade as the target: +0.5%p per stage of the support sword.</li>
- *   <li>One grade lower: +0.2%p per stage. Two or more grades lower: rejected.</li>
- *   <li>Support bonus is capped at +10%p and cannot push the final rate above 95%.</li>
+ *   <li>+2%p per sword (UI mockup "보조 검 +2%씩"), so at most +6%p.</li>
+ *   <li>Same grade or one grade lower than the target. Two or more grades lower: rejected.</li>
+ *   <li>Support cannot push the final rate above 95%.</li>
  *   <li>Locked swords, starters and the equipped sword cannot be used.</li>
  * </ul>
  */
@@ -26,9 +26,7 @@ import java.util.List;
 public class EnhanceSupportService {
 
     public static final int MAX_SUPPORT_WEAPONS = 3;
-    static final double SAME_GRADE_BONUS_PER_STAGE = 0.005;
-    static final double LOWER_GRADE_BONUS_PER_STAGE = 0.002;
-    static final double MAX_SUPPORT_BONUS = 0.10;
+    static final double BONUS_PER_SWORD = 0.02;
     static final double SUPPORT_RATE_CAP = 0.95;
 
     private final WeaponCatalogService weaponCatalogService;
@@ -52,17 +50,12 @@ public class EnhanceSupportService {
         for (WeaponInstance instance : support) {
             WeaponDefinition weapon = weaponCatalogService.findById(instance.weaponId());
             int gradeGap = target.grade().ordinal() - weapon.grade().ordinal();
-            double perStage;
-            if (gradeGap <= 0) {
-                perStage = SAME_GRADE_BONUS_PER_STAGE;
-            } else if (gradeGap == 1) {
-                perStage = LOWER_GRADE_BONUS_PER_STAGE;
-            } else {
+            if (gradeGap > 1) {
                 throw new IllegalArgumentException("support weapon grade is too low: " + instance.weaponId());
             }
-            bonus += perStage * weapon.stage();
+            bonus += BONUS_PER_SWORD;
         }
-        return new SupportEvaluation(List.copyOf(instanceIds), Math.min(MAX_SUPPORT_BONUS, bonus));
+        return new SupportEvaluation(List.copyOf(instanceIds), bonus);
     }
 
     /** Final threshold: support may raise the rate but never above 95% (an already higher base rate is kept). */

@@ -19,16 +19,32 @@ public class SaveApiController {
 
     private final PlayerSaveService playerSaveService;
     private final RequestUserGuard requestUserGuard;
+    private final com.swordforge.application.weapon.StorageCapacityService storageCapacityService;
 
-    public SaveApiController(PlayerSaveService playerSaveService, RequestUserGuard requestUserGuard) {
+    public SaveApiController(
+            PlayerSaveService playerSaveService,
+            RequestUserGuard requestUserGuard,
+            com.swordforge.application.weapon.StorageCapacityService storageCapacityService
+    ) {
         this.playerSaveService = playerSaveService;
         this.requestUserGuard = requestUserGuard;
+        this.storageCapacityService = storageCapacityService;
     }
 
     @GetMapping("/{userId}")
     public ApiResponse<SaveDataResponse> findByUserId(@PathVariable String userId) {
         requestUserGuard.requireSelfOrAdmin(userId);
         return ApiResponse.ok(SaveDataResponse.from(playerSaveService.getOrCreate(userId)));
+    }
+
+    /** Admin/QA: set storage expansions. Players get them from verified ads, rewards and purchases. */
+    @PutMapping("/{userId}/storage")
+    public ApiResponse<SaveDataResponse> setStorage(
+            @PathVariable String userId,
+            @RequestBody com.swordforge.domain.save.StorageState request
+    ) {
+        requestUserGuard.requireAdmin();
+        return ApiResponse.ok(SaveDataResponse.from(storageCapacityService.set(userId, request)));
     }
 
     @PutMapping("/{userId}")
@@ -51,7 +67,8 @@ public class SaveApiController {
                             request.discoveredWeaponIds(),
                             request.highestReachedWeaponId(),
                             request.pityStacks() == null ? java.util.Map.of() : request.pityStacks(),
-                            java.time.Instant.now()
+                            java.time.Instant.now(),
+                            null
                     )
             )));
         }

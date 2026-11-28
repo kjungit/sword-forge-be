@@ -23,6 +23,7 @@ ENHANCE_COSTS_PATH = ROOT / "src/main/resources/data/enhance_costs.json"
 OUTPUT_CSV = ROOT / "outputs/balance_result.csv"
 OUTPUT_MD = ROOT / "outputs/balance_summary.md"
 MIN_PROFIT_MULTIPLIER = 2.0
+GRADE_ORDER = {"normal": 0, "rare": 1, "epic": 2, "legendary": 3}
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,53 @@ def load_enhance_table() -> Dict[str, Tuple[float, float]]:
         item["weaponId"]: (item["successRate"], item["failRate"])
         for item in raw
     }
+
+
+def load_enhance_material_costs() -> Dict[str, Dict[str, int]]:
+    raw = json.loads(ENHANCE_COSTS_PATH.read_text(encoding="utf-8"))
+    return {item["weaponId"]: dict(item.get("materials", {})) for item in raw}
+
+
+def dismantle_for_material(
+    material_id: str,
+    needed: int,
+    current_weapon_id: str,
+    weapon_inventory: Counter,
+    materials: Counter,
+    weapons_by_id: Dict[str, "Weapon"],
+    reward_table: Dict[str, List[Tuple[str, int, int]]],
+    material_sources: Counter,
+) -> None:
+    """Mirror of the dismantle API: break spare stored swords (lowest first) for the max failure reward."""
+    # Keep swords an evolution asks for by id (rare_05, rare_06, epic_04 ...), as a player would.
+    protected = {
+        key.split("_", 1)[1]
+        for item in json.loads(EVOLUTION_REQUIREMENTS_PATH.read_text(encoding="utf-8"))
+        for key in item["requiredWeapons"]
+        if not key.endswith("_or_higher")
+    }
+    candidates = sorted(
+        (wid for wid, count in weapon_inventory.items() if count > 0 and wid != "normal_01" and wid not in protected),
+        key=lambda wid: (GRADE_ORDER[weapons_by_id[wid].grade], weapons_by_id[wid].stage),
+    )
+    for weapon_id in candidates:
+        group = reward_table[weapons_by_id[weapon_id].failure_reward_group]
+        if not any(mid == material_id and max_amount > 0 for mid, _min, max_amount in group):
+            continue
+        while materials.get(material_id, 0) < needed:
+            spare = weapon_inventory[weapon_id] - (1 if weapon_id == current_weapon_id else 0)
+            if spare <= 0:
+                break
+            weapon_inventory[weapon_id] -= 1
+            for mid, _min, max_amount in group:
+                if max_amount > 0:
+                    materials[mid] += max_amount
+                    material_sources[mid] += max_amount
+        if materials.get(material_id, 0) >= needed:
+            return
+
+
+ENHANCE_MATERIAL_COSTS = load_enhance_material_costs()
 
 
 def load_reward_table() -> Dict[str, List[Tuple[str, int, int]]]:
@@ -454,9 +502,16 @@ def simulate_once(
             material_sources["gold"] += sold_gold
         if materials.get("gold", 0) < gold_cost:
             break
+        material_cost = ENHANCE_MATERIAL_COSTS.get(current_weapon_id, {})
+        for material_id, amount in material_cost.items():
+            if materials.get(material_id, 0) < amount:
+                dismantle_for_material(material_id, amount, current_weapon_id, weapon_inventory, materials,
+                                       weapons_by_id, reward_table, material_sources)
+        if not can_afford(materials, material_cost):
+            break
 
-        materials = spend(materials, {"gold": gold_cost})
-        material_sinks["gold"] += gold_cost
+        materials = spend(materials, {"gold": gold_cost, **material_cost})
+        material_sinks.update({"gold": gold_cost, **material_cost})
         pity_bonus = min(0.20, pity_stacks[weapon.grade] * 0.02)
         success_threshold = min(1.0, success_rate + pity_bonus)
         attempts += 1

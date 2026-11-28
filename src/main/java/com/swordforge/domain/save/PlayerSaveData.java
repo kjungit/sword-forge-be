@@ -30,10 +30,12 @@ public record PlayerSaveData(
         List<String> discoveredWeaponIds,
         String highestReachedWeaponId,
         Map<String, Integer> pityStacks,
-        Instant updatedAt
+        Instant updatedAt,
+        StorageState storage
 ) {
 
     public PlayerSaveData {
+        storage = storage == null ? StorageState.EMPTY : storage;
         weapons = weapons == null ? List.of() : List.copyOf(weapons);
         unlockedLineages = unlockedLineages == null || unlockedLineages.isEmpty()
                 ? List.of(WeaponIds.DEFAULT_LINEAGE)
@@ -88,7 +90,7 @@ public record PlayerSaveData(
     private PlayerSaveData(PlayerSaveData other) {
         this(other.userId, other.equippedInstanceId, other.weapons, other.nextInstanceId, other.unlockedLineages,
                 other.materials, other.specialItems, other.unlockedWeaponShop, other.discoveredWeaponIds,
-                other.highestReachedWeaponId, other.pityStacks, other.updatedAt);
+                other.highestReachedWeaponId, other.pityStacks, other.updatedAt, other.storage);
     }
 
     // ---- derived views ----
@@ -131,17 +133,17 @@ public record PlayerSaveData(
 
     public PlayerSaveData withMaterials(Map<String, Integer> value) {
         return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, unlockedLineages, value,
-                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now());
+                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now(), storage);
     }
 
     public PlayerSaveData withSpecialItems(Map<String, Integer> value) {
         return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, unlockedLineages, materials,
-                value, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now());
+                value, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now(), storage);
     }
 
     public PlayerSaveData withPityStacks(Map<String, Integer> value) {
         return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, unlockedLineages, materials,
-                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, value, Instant.now());
+                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, value, Instant.now(), storage);
     }
 
     public PlayerSaveData withWeapons(List<WeaponInstance> value, long equipped) {
@@ -150,7 +152,7 @@ public record PlayerSaveData(
             next = Math.max(next, weapon.instanceId() + 1);
         }
         return new PlayerSaveData(userId, equipped, value, next, unlockedLineages, materials, specialItems,
-                unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now());
+                unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now(), storage);
     }
 
     public PlayerSaveData withEquipped(long instanceId) {
@@ -159,12 +161,17 @@ public record PlayerSaveData(
 
     public PlayerSaveData withProgress(List<String> shop, List<String> discovered, String highest) {
         return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, unlockedLineages, materials,
-                specialItems, shop, discovered, highest, pityStacks, Instant.now());
+                specialItems, shop, discovered, highest, pityStacks, Instant.now(), storage);
+    }
+
+    public PlayerSaveData withStorage(StorageState value) {
+        return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, unlockedLineages, materials,
+                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now(), value);
     }
 
     public PlayerSaveData withUnlockedLineages(List<String> value) {
         return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, value, materials,
-                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now());
+                specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now(), storage);
     }
 
     /** Converts the legacy count-based shape into instances. Pure: no catalog lookups. */
@@ -236,7 +243,8 @@ public record PlayerSaveData(
                     normalizeIds(discoveredWeaponIds),
                     WeaponIds.normalize(highestReachedWeaponId),
                     pityStacks,
-                    now
+                    now,
+                    StorageState.EMPTY
             );
         }
 

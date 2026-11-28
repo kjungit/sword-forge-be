@@ -3,6 +3,7 @@ package com.swordforge.application.save;
 import com.swordforge.domain.save.PlayerSaveEntity;
 import com.swordforge.domain.save.PlayerSaveRepository;
 import com.swordforge.domain.save.PlayerSaveData;
+import com.swordforge.domain.save.StorageState;
 import com.swordforge.application.weapon.WeaponStorageService;
 import com.swordforge.domain.weapon.WeaponIds;
 import com.swordforge.domain.weapon.WeaponInstance;
@@ -67,7 +68,8 @@ public class PlayerSaveService {
                 normalized.discoveredWeaponIds(),
                 normalized.highestReachedWeaponId(),
                 normalized.pityStacks(),
-                Instant.now()
+                Instant.now(),
+                normalized.storage()
         );
         PlayerSaveEntity entity = playerSaveRepository.findById(normalized.userId()).orElse(null);
         if (entity == null) {
@@ -175,14 +177,15 @@ public class PlayerSaveService {
                 List.of(),
                 WeaponIds.starterOf(WeaponIds.DEFAULT_LINEAGE),
                 Map.of(),
-                Instant.now()
+                Instant.now(),
+                StorageState.EMPTY
         ));
     }
 
     private PlayerSaveData toDomain(PlayerSaveEntity entity) {
         if (entity.getWeaponsJson() == null || entity.getWeaponsJson().isBlank()) {
             // Saved before V9: expand the weapon id -> count inventory into instances.
-            return weaponStorageService.normalize(new PlayerSaveData(
+            PlayerSaveData legacy = new PlayerSaveData(
                     entity.getUserId(),
                     entity.getCurrentWeaponId(),
                     readMap(entity.getMaterialsJson()),
@@ -195,7 +198,8 @@ public class PlayerSaveService {
                     entity.getHighestReachedWeaponId(),
                     readMap(entity.getPityStacksJson()),
                     entity.getUpdatedAt()
-            ));
+            );
+            return weaponStorageService.normalize(legacy.withStorage(readStorage(entity.getStorageJson())));
         }
         return new PlayerSaveData(
                 entity.getUserId(),
@@ -209,7 +213,8 @@ public class PlayerSaveService {
                 readList(entity.getDiscoveredWeaponIdsJson()),
                 entity.getHighestReachedWeaponId(),
                 readMap(entity.getPityStacksJson()),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                readStorage(entity.getStorageJson())
         );
     }
 
@@ -244,11 +249,23 @@ public class PlayerSaveService {
         entity.setEquippedInstanceId(data.equippedInstanceId());
         entity.setNextInstanceId(data.nextInstanceId());
         entity.setUnlockedLineagesJson(writeJson(data.unlockedLineages()));
+        entity.setStorageJson(writeJson(data.storage()));
         entity.setUnlockedWeaponShopJson(writeJson(data.unlockedWeaponShop()));
         entity.setDiscoveredWeaponIdsJson(writeJson(data.discoveredWeaponIds()));
         entity.setHighestReachedWeaponId(data.highestReachedWeaponId());
         entity.setPityStacksJson(writeJson(data.pityStacks()));
         entity.setUpdatedAt(data.updatedAt());
+    }
+
+    private StorageState readStorage(String json) {
+        if (json == null || json.isBlank() || json.equals("{}")) {
+            return StorageState.EMPTY;
+        }
+        try {
+            return objectMapper.readValue(json, StorageState.class);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalArgumentException("failed to parse save storage", ex);
+        }
     }
 
     private List<WeaponInstance> readWeapons(String json) {
