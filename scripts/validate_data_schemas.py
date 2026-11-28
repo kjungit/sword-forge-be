@@ -22,6 +22,7 @@ SCHEMAS = {
     "evolution_requirements.json": "evolution_requirement.schema.json",
     "special_items.json": "special_item.schema.json",
     "item_purchase_prices.json": "item_purchase.schema.json",
+    "materials.json": "material.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -343,6 +344,15 @@ def cross_validate() -> list[str]:
                 errors.append(f"evolution_requirements.json: unknown required weapon {requirement_id}")
 
     errors.extend(validate_lineages(weapon_id_set))
+
+    materials = load_json(DATA_DIR / "materials.json")
+    material_ids = [row["id"] for row in materials]
+    if len(material_ids) != len(set(material_ids)):
+        errors.append("materials.json: duplicate material ids detected")
+    expected_materials = KNOWN_MATERIAL_IDS | {"gold"}
+    if set(material_ids) != expected_materials:
+        errors.append(f"materials.json: ids must match the known materials, missing {sorted(expected_materials - set(material_ids))}, "
+                      f"extra {sorted(set(material_ids) - expected_materials)}")
 
     special_items = load_json(DATA_DIR / "special_items.json")
     special_ids = [item["id"] for item in special_items]

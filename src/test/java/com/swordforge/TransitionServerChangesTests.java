@@ -52,6 +52,19 @@ class TransitionServerChangesTests {
     }
 
     @Test
+    void materialCatalogListsEveryMaterialWithSourcesAndUses() throws Exception {
+        mockMvc.perform(get("/api/v1/materials"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.length()").value(11))
+                .andExpect(jsonPath("$.data[?(@.id == 'cold_ember_powder')].nameKo").value("식은 잿불가루"))
+                .andExpect(jsonPath("$.data[?(@.id == 'cold_ember_powder')].uses[0]").value("일반 → 레어 진화"));
+        mockMvc.perform(get("/api/v1/materials/not_a_material"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
     void evolutionUsesLowestQualifyingStageFirst() {
         String userId = "transition-evo-lowest";
         saveWith(userId, "jade_normal_10", evolutionMaterials(),
