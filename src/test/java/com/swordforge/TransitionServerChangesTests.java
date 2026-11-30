@@ -52,6 +52,16 @@ class TransitionServerChangesTests {
     }
 
     @Test
+    void itemCatalogCarriesTheShopGoldPrice() throws Exception {
+        mockMvc.perform(get("/api/v1/items/basic_protection_ticket"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goldPrice").value(25));
+        mockMvc.perform(get("/api/v1/items"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == 'enhance_rate_boost_10')].goldPrice").value(90));
+    }
+
+    @Test
     void materialCatalogListsEveryMaterialWithSourcesAndUses() throws Exception {
         mockMvc.perform(get("/api/v1/materials"))
                 .andExpect(status().isOk())

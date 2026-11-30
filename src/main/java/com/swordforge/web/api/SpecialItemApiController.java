@@ -25,27 +25,30 @@ public class SpecialItemApiController {
     private final SpecialItemCatalogService specialItemCatalogService;
     private final SpecialItemService specialItemService;
     private final RequestUserGuard requestUserGuard;
+    private final com.swordforge.application.item.ItemPurchasePriceService itemPurchasePriceService;
 
     public SpecialItemApiController(
             SpecialItemCatalogService specialItemCatalogService,
             SpecialItemService specialItemService,
-            RequestUserGuard requestUserGuard
+            RequestUserGuard requestUserGuard,
+            com.swordforge.application.item.ItemPurchasePriceService itemPurchasePriceService
     ) {
         this.specialItemCatalogService = specialItemCatalogService;
         this.specialItemService = specialItemService;
         this.requestUserGuard = requestUserGuard;
+        this.itemPurchasePriceService = itemPurchasePriceService;
     }
 
     @GetMapping
     public ApiResponse<List<SpecialItemResponse>> findAll() {
         return ApiResponse.ok(specialItemCatalogService.findAll().stream()
-                .map(SpecialItemResponse::from)
+                .map(item -> SpecialItemResponse.from(item, itemPurchasePriceService.priceOrNull(item.id())))
                 .toList());
     }
 
     @GetMapping("/{itemId}")
     public ApiResponse<SpecialItemResponse> findById(@PathVariable String itemId) {
-        return ApiResponse.ok(SpecialItemResponse.from(specialItemCatalogService.findById(itemId)));
+        return ApiResponse.ok(SpecialItemResponse.from(specialItemCatalogService.findById(itemId), itemPurchasePriceService.priceOrNull(itemId)));
     }
 
     @PostMapping("/grant")

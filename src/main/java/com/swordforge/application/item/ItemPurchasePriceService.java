@@ -42,6 +42,11 @@ public class ItemPurchasePriceService {
         }
     }
 
+    /** Gold price, or null when the item is not sold for gold. */
+    public Integer priceOrNull(String itemId) {
+        return priceByItemId.get(itemId);
+    }
+
     public int findPrice(String itemId) {
         Integer price = priceByItemId.get(itemId);
         if (price == null) {
