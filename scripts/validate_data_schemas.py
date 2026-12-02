@@ -346,6 +346,7 @@ def cross_validate() -> list[str]:
                 errors.append(f"evolution_requirements.json: unknown required weapon {requirement_id}")
 
     errors.extend(validate_lineages(weapon_id_set))
+    errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
     material_ids = [row["id"] for row in materials]
@@ -396,6 +397,39 @@ def cross_validate() -> list[str]:
     save_schema = load_json(SCHEMA_DIR / "save_data.schema.json")
     errors.extend(validate_schema(save_schema, default_save, "save_data.schema.json(default save)"))
 
+    return errors
+
+
+MINIGAME_IDS = ["slash", "parry", "throw", "stack"]
+MINIGAME_REWARD_TYPES = {
+    "gold_x_enhance_cost", "protection_ticket_current", "refine_scroll_current",
+    "material_region", "material_region_upper",
+}
+
+
+def validate_minigames() -> list:
+    """data/minigames.json (copied from art/Assets/Resources/Data): the four games, grades high to low, known
+    reward types the server pays (MinigameService.grant), and the same file as the art copy Unity reads."""
+    errors = []
+    data = load_json(DATA_DIR / "minigames.json")
+    ids = [game["id"] for game in data.get("games", [])]
+    if ids != MINIGAME_IDS:
+        errors.append(f"minigames.json: games must be {MINIGAME_IDS}, got {ids}")
+    mins = [grade["min"] for grade in data.get("grades", [])]
+    if [g["grade"] for g in data.get("grades", [])] != ["S", "A", "B", "C", "F"] or mins != sorted(mins, reverse=True):
+        errors.append("minigames.json: grades must be S, A, B, C, F with falling minimum scores")
+    for game in data.get("games", []):
+        if game.get("minPlaySeconds", 0) <= 0:
+            errors.append(f"minigames.json: {game['id']} needs minPlaySeconds > 0")
+        for grade, rewards in game.get("rewards", {}).items():
+            for reward in rewards:
+                if reward.get("type") not in MINIGAME_REWARD_TYPES:
+                    errors.append(f"minigames.json: {game['id']} {grade} has unknown reward type {reward.get('type')}")
+                if not 0 < reward.get("chance", 1) <= 1:
+                    errors.append(f"minigames.json: {game['id']} {grade} chance must be in (0, 1]")
+    art_copy = ROOT / ".docs/unity-transition/art/Assets/Resources/Data/minigames.json"
+    if art_copy.exists() and load_json(art_copy) != data:
+        errors.append("minigames.json: server copy differs from art/Assets/Resources/Data/minigames.json")
     return errors
 
 

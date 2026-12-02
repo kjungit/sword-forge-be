@@ -1,0 +1,397 @@
+{
+ "version": 2,
+ "dailyRewards": 3,
+ "resetHourKst": 5,
+ "sessionTtlSeconds": 180,
+ "fConsumesReward": false,
+ "worldPixelsPerUnit": 16,
+ "simFps": 60,
+ "grades": [
+  {
+   "grade": "S",
+   "min": 90
+  },
+  {
+   "grade": "A",
+   "min": 75
+  },
+  {
+   "grade": "B",
+   "min": 55
+  },
+  {
+   "grade": "C",
+   "min": 30
+  },
+  {
+   "grade": "F",
+   "min": 0
+  }
+ ],
+ "games": [
+  {
+   "id": "slash",
+   "name": "검기 베기",
+   "seconds": 25,
+   "minPlaySeconds": 3,
+   "rules": {
+    "gravity": 0.42,
+    "gravityFps": 20,
+    "swipeMinMove": 2.0,
+    "maxCurses": 3,
+    "comboFrom": 3,
+    "comboBonus": 10
+   },
+   "targets": [
+    {
+     "id": "talisman",
+     "points": 10,
+     "radius": 9
+    },
+    {
+     "id": "enemy",
+     "points": 20,
+     "radius": 14
+    },
+    {
+     "id": "crystal",
+     "points": 30,
+     "radius": 8
+    },
+    {
+     "id": "curse",
+     "points": -30,
+     "radius": 9,
+     "curse": 1
+    }
+   ],
+   "waves": [
+    {
+     "from": 0,
+     "to": 8,
+     "every": 1.2,
+     "count": [
+      1,
+      2
+     ],
+     "mix": {
+      "talisman": 0.85,
+      "crystal": 0.15
+     }
+    },
+    {
+     "from": 8,
+     "to": 18,
+     "every": 1.1,
+     "count": [
+      2,
+      3
+     ],
+     "mix": {
+      "talisman": 0.6,
+      "enemy": 0.25,
+      "crystal": 0.15
+     }
+    },
+    {
+     "from": 18,
+     "to": 25,
+     "every": 1.0,
+     "count": [
+      3,
+      4
+     ],
+     "mix": {
+      "talisman": 0.45,
+      "enemy": 0.2,
+      "crystal": 0.15,
+      "curse": 0.2
+     }
+    }
+   ],
+   "launch": {
+    "x": [
+     40,
+     140
+    ],
+    "vx": [
+     -1.3,
+     1.3
+    ],
+    "vy": [
+     -13.4,
+     -11.8
+    ],
+    "fromY": 330
+   },
+   "score": "raw / maxRawOfThisSeed * 100",
+   "rewards": {
+    "S": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 4
+     }
+    ],
+    "A": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 2.5
+     }
+    ],
+    "B": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 1.5
+     }
+    ],
+    "C": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 0.7
+     }
+    ]
+   }
+  },
+  {
+   "id": "parry",
+   "name": "받아치기",
+   "minPlaySeconds": 3,
+   "opponent": "weekly_raid_boss",
+   "rules": {
+    "attacks": 12,
+    "hearts": 3,
+    "telegraphSeconds": 0.6,
+    "perfectMs": 60,
+    "goodMs": 140,
+    "intervalStart": 1.8,
+    "intervalEnd": 1.0,
+    "feintFrom": 7,
+    "feintChance": 0.25,
+    "doubleFrom": 9
+   },
+   "points": {
+    "perfect": 8,
+    "good": 4,
+    "feintDodged": 5,
+    "survive": 4
+   },
+   "score": "points / maxPointsOfThisSeed * 100",
+   "rewards": {
+    "S": [
+     {
+      "type": "protection_ticket_current",
+      "amount": 1
+     },
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 1
+     }
+    ],
+    "A": [
+     {
+      "type": "protection_ticket_current",
+      "amount": 1,
+      "chance": 0.5
+     },
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 0.7
+     }
+    ],
+    "B": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 0.6
+     }
+    ],
+    "C": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "id": "throw",
+   "name": "검 던지기",
+   "minPlaySeconds": 1,
+   "swordsFrom": "storage_random_equipped_last",
+   "rules": {
+    "flySeconds": 0.2,
+    "blockDegrees": 12,
+    "diskRadius": 46,
+    "obstacleSword": "jade_normal_03"
+   },
+   "stages": [
+    {
+     "swords": 5,
+     "obstacles": 1,
+     "speed": [
+      {
+       "t": 0,
+       "degPerSec": 90
+      }
+     ]
+    },
+    {
+     "swords": 6,
+     "obstacles": 1,
+     "speed": [
+      {
+       "t": 0,
+       "degPerSec": 80
+      },
+      {
+       "t": 1.5,
+       "degPerSec": 150
+      },
+      {
+       "t": 3,
+       "degPerSec": 80
+      }
+     ],
+     "loop": 3
+    },
+    {
+     "swords": 7,
+     "obstacles": 2,
+     "speed": [
+      {
+       "t": 0,
+       "degPerSec": 110
+      },
+      {
+       "t": 1.2,
+       "degPerSec": 190
+      },
+      {
+       "t": 2.4,
+       "degPerSec": 110
+      }
+     ],
+     "loop": 2.4
+    },
+    {
+     "swords": 8,
+     "obstacles": 2,
+     "speed": [
+      {
+       "t": 0,
+       "degPerSec": 140
+      },
+      {
+       "t": 1.5,
+       "degPerSec": -120
+      },
+      {
+       "t": 2.5,
+       "degPerSec": 140
+      }
+     ],
+     "loop": 3.2
+    },
+    {
+     "swords": 9,
+     "obstacles": 3,
+     "speed": [
+      {
+       "t": 0,
+       "degPerSec": 170
+      },
+      {
+       "t": 1.0,
+       "degPerSec": -160
+      },
+      {
+       "t": 1.8,
+       "degPerSec": 220
+      }
+     ],
+     "loop": 2.6
+    }
+   ],
+   "points": {
+    "perSword": 2,
+    "perStage": 6
+   },
+   "rewards": {
+    "S": [
+     {
+      "type": "refine_scroll_current",
+      "amount": 2
+     }
+    ],
+    "A": [
+     {
+      "type": "refine_scroll_current",
+      "amount": 1
+     }
+    ],
+    "B": [
+     {
+      "type": "refine_scroll_current",
+      "amount": 1,
+      "chance": 0.5
+     }
+    ],
+    "C": [
+     {
+      "type": "gold_x_enhance_cost",
+      "amount": 0.4
+     }
+    ]
+   }
+  },
+  {
+   "id": "stack",
+   "name": "봉인석 쌓기",
+   "minPlaySeconds": 1,
+   "rules": {
+    "slabWidth": 96,
+    "slabHeight": 14,
+    "perfectPx": 2,
+    "regrowPx": 2,
+    "regrowFromStreak": 2,
+    "speedStart": 48,
+    "speedPerFloor": 2.5,
+    "speedMax": 120
+   },
+   "points": {
+    "perFloor": 3,
+    "perPerfect": 1,
+    "max": 100
+   },
+   "rewards": {
+    "S": [
+     {
+      "type": "material_region",
+      "amount": 8
+     },
+     {
+      "type": "material_region_upper",
+      "amount": 1
+     }
+    ],
+    "A": [
+     {
+      "type": "material_region",
+      "amount": 5
+     }
+    ],
+    "B": [
+     {
+      "type": "material_region",
+      "amount": 3
+     }
+    ],
+    "C": [
+     {
+      "type": "material_region",
+      "amount": 1
+     }
+    ]
+   }
+  }
+ ]
+}
