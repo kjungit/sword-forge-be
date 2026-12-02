@@ -13,15 +13,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
 
+/**
+ * Idle gold from the sword striking the seal stone (plan/08 골드 성장 곡선, plan/04).
+ * One strike per second; gold per strike = attack power × region bonus (+10% per region from region 2).
+ * Time is server time, capped per claim.
+ */
 @Service
 public class IdleIncomeService {
 
     private static final int MAX_CLAIM_SECONDS = 3600;
-    private static final int GOLD_DAMAGE_DIVISOR = 10;
-    private static final double CRITICAL_RATE = 0.10;
-    private static final double CRITICAL_MULTIPLIER = 2.0;
+    /** Region bonus in tenths: region 1 = 10 (×1.0), region 2 = 11 (×1.1) ... */
+    private static final int REGION_BONUS_BASE_TENTHS = 10;
+    /** Until the hunting grounds (서버 작업 5단계) store a region per player, everyone strikes in region 1. */
+    public static final int DEFAULT_REGION = 1;
 
     private final IdleIncomeStateRepository idleIncomeStateRepository;
     private final PlayerSaveService playerSaveService;
@@ -40,6 +45,20 @@ public class IdleIncomeService {
         this.economyLogService = economyLogService;
     }
 
+    /** Gold for one strike: attack power × region bonus (region 1 ×1.0, each later region +10%), rounded down. */
+    public static long goldPerStrike(long attackPower, int region) {
+        if (region < 1) {
+            throw new IllegalArgumentException("region must be 1 or more: " + region);
+        }
+        long tenths = REGION_BONUS_BASE_TENTHS + (region - 1L);
+        return Math.multiplyExact(attackPower, tenths) / REGION_BONUS_BASE_TENTHS;
+    }
+
+    /** Gold for a number of strikes. */
+    public static long goldFor(long attackPower, int region, long strikes) {
+        return strikes <= 0 ? 0L : Math.multiplyExact(goldPerStrike(attackPower, region), strikes);
+    }
+
     @Transactional
     public IdleClaimResult claim(String userId) {
         Instant now = Instant.now();
@@ -48,11 +67,10 @@ public class IdleIncomeService {
         IdleIncomeStateEntity state = idleIncomeStateRepository.findById(userId)
                 .orElseGet(() -> new IdleIncomeStateEntity(userId, now.minusSeconds(1)));
 
-        int elapsedSeconds = elapsedSeconds(state.getLastClaimedAt(), now);
-        int attackTicks = Math.min(MAX_CLAIM_SECONDS, elapsedSeconds);
-        boolean critical = attackTicks > 0 && ThreadLocalRandom.current().nextDouble() < CRITICAL_RATE;
-        int damage = attackTicks <= 0 ? 0 : rollDamage(weapon.attackPower(), critical) * attackTicks;
-        int goldGained = damage <= 0 ? 0 : Math.max(1, damage / GOLD_DAMAGE_DIVISOR);
+        int region = DEFAULT_REGION;
+        long strikes = Math.min(MAX_CLAIM_SECONDS, elapsedSeconds(state.getLastClaimedAt(), now));
+        long damage = strikes <= 0 ? 0L : Math.multiplyExact(weapon.attackPower(), strikes);
+        long goldGained = goldFor(weapon.attackPower(), region, strikes);
 
         PlayerSaveData updatedSave = currentSave;
         if (goldGained > 0) {
@@ -66,9 +84,9 @@ public class IdleIncomeService {
                     Map.of(
                             "weaponId", weapon.id(),
                             "attackPower", weapon.attackPower(),
-                            "attackTicks", attackTicks,
-                            "damage", damage,
-                            "isCritical", critical
+                            "region", region,
+                            "strikes", strikes,
+                            "damage", damage
                     )
             );
         }
@@ -79,38 +97,32 @@ public class IdleIncomeService {
         return new IdleClaimResult(
                 userId,
                 weapon.id(),
+                region,
+                strikes,
                 damage,
-                critical,
                 goldGained,
                 playerSaveService.goldOf(updatedSave.materials()),
                 now
         );
     }
 
-    private int elapsedSeconds(Instant lastClaimedAt, Instant now) {
+    private long elapsedSeconds(Instant lastClaimedAt, Instant now) {
         if (lastClaimedAt == null || lastClaimedAt.isAfter(now)) {
-            return 0;
+            return 0L;
         }
-        long seconds = Duration.between(lastClaimedAt, now).toSeconds();
-        if (seconds <= 0) {
-            return 0;
-        }
-        return seconds > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) seconds;
-    }
-
-    private int rollDamage(int attackPower, boolean critical) {
-        double variance = ThreadLocalRandom.current().nextDouble(0.85, 1.16);
-        double multiplier = critical ? CRITICAL_MULTIPLIER : 1.0;
-        return Math.max(1, (int) Math.round(attackPower * variance * multiplier));
+        return Math.max(0L, Duration.between(lastClaimedAt, now).toSeconds());
     }
 
     public record IdleClaimResult(
             String userId,
             String weaponId,
-            int damage,
-            boolean isCritical,
-            int goldGained,
-            int totalGold,
+            int region,
+            // One strike per second of server time since the last claim, capped at an hour.
+            long strikes,
+            // attackPower × strikes (shown on the stone; the region bonus applies to gold only).
+            long damage,
+            long goldGained,
+            long totalGold,
             Instant lastClaimedAt
     ) {
     }

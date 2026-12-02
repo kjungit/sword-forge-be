@@ -169,7 +169,7 @@ class TransitionServerChangesTests {
     @Test
     void supportSwordsRaiseTheThresholdAndAreConsumedOnFailure() {
         String userId = "transition-support";
-        saveWith(userId, "jade_rare_01", Map.of("gold", 1000, "blue_black_jade_fragment", 5),
+        saveWith(userId, "jade_rare_01", Map.of("gold", 1_000_000, "blue_black_jade_fragment", 5),
                 Map.of("jade_normal_01", 1, "jade_normal_10", 1, "jade_rare_01", 1, "jade_rare_06", 1), List.of());
 
         EnhanceService.EnhanceResult result = enhanceService.attempt(
@@ -207,7 +207,8 @@ class TransitionServerChangesTests {
     @Test
     void previewBreaksDownTheRateAndEnhanceConsumesMaterials() {
         String userId = "transition-breakdown";
-        saveWith(userId, "jade_normal_07", Map.of("gold", 100, "cracked_iron_piece", 4),
+        // enough gold for normal_07 (6,300) and normal_08 (13,000), so only the material runs short
+        saveWith(userId, "jade_normal_07", Map.of("gold", 100_000, "cracked_iron_piece", 4),
                 Map.of("jade_normal_01", 1, "jade_normal_07", 1, "jade_normal_05", 1), List.of());
         playerSaveService.upsert(playerSaveService.getOrCreate(userId).withPityStacks(Map.of("normal", 2)));
 
@@ -222,7 +223,7 @@ class TransitionServerChangesTests {
         Assertions.assertEquals(Map.of("cracked_iron_piece", 3), preview.materialCost());
 
         EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_normal_07", false, null, 0.0);
-        Assertions.assertEquals(1, result.remainingMaterials().get("cracked_iron_piece"));
+        Assertions.assertEquals(1L, result.remainingMaterials().get("cracked_iron_piece"));
 
         // Not enough material for the next attempt (normal_08 also costs 3).
         Assertions.assertThrows(IllegalArgumentException.class,

@@ -82,10 +82,10 @@ public class SpecialItemService {
             throw new IllegalArgumentException("purchase amount must be positive");
         }
         specialItemCatalogService.findById(itemId);
-        int unitGoldPrice = itemPurchasePriceService.findPrice(itemId);
-        int totalGoldCost = unitGoldPrice * amount;
+        long unitGoldPrice = itemPurchasePriceService.findPrice(itemId);
+        long totalGoldCost = Math.multiplyExact(unitGoldPrice, (long) amount);
         PlayerSaveData updatedSave = playerSaveService.mutate(userId, save -> {
-            Map<String, Integer> updatedMaterials = playerSaveService.spendGold(save.materials(), totalGoldCost);
+            Map<String, Long> updatedMaterials = playerSaveService.spendGold(save.materials(), totalGoldCost);
             Map<String, Integer> updatedItems = addCount(save.specialItems(), itemId, amount);
             return save.withMaterials(updatedMaterials).withSpecialItems(updatedItems);
         });
@@ -143,9 +143,9 @@ public class SpecialItemService {
             String userId,
             String itemId,
             int amount,
-            int unitGoldPrice,
-            int totalGoldCost,
-            int remainingGold,
+            long unitGoldPrice,
+            long totalGoldCost,
+            long remainingGold,
             Map<String, Integer> specialItems
     ) {
     }

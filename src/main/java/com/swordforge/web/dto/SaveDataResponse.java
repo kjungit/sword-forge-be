@@ -21,7 +21,7 @@ public record SaveDataResponse(
         int storageLimit,
         StorageInfo storage,
         List<String> unlockedLineages,
-        Map<String, Integer> materials,
+        Map<String, Long> materials,
         Map<String, Integer> specialItems,
         Map<String, Integer> weaponInventory,
         List<String> ownedWeaponIds,

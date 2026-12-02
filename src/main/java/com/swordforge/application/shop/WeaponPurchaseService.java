@@ -66,9 +66,8 @@ public class WeaponPurchaseService {
             if (weaponStorageService.isFull(save)) {
                 throw new IllegalArgumentException("weapon storage is full");
             }
-            assertEnoughMaterials(save.materials(), cost);
             WeaponStorageService.Added added = weaponStorageService.add(
-                    save.withMaterials(deductMaterials(save.materials(), cost)), weaponId, "exchange");
+                    save.withMaterials(PlayerSaveService.deductMaterials(save.materials(), cost)), weaponId, "exchange");
             instanceId[0] = added.instance().instanceId();
             PlayerSaveData next = added.save().withEquipped(added.instance().instanceId());
             return next.withProgress(
@@ -99,8 +98,8 @@ public class WeaponPurchaseService {
             throw new IllegalArgumentException("sale amount must be positive");
         }
         weaponId = weaponCatalogService.findById(weaponId).id();
-        int investedGold = weaponSalePriceService.investedGoldFor(weaponId);
-        int unitGoldPrice = weaponSalePriceService.findPrice(weaponId);
+        long investedGold = weaponSalePriceService.investedGoldFor(weaponId);
+        long unitGoldPrice = weaponSalePriceService.findPrice(weaponId);
         // The equipped sword cannot be sold, so a sale never changes the equipped sword.
         boolean willFallbackToStarter = false;
         return new SalePreview(
@@ -110,7 +109,7 @@ public class WeaponPurchaseService {
                 weaponSalePriceService.profitMultiplierFor(weaponId),
                 willFallbackToStarter,
                 unitGoldPrice,
-                unitGoldPrice * amount
+                Math.multiplyExact(unitGoldPrice, (long) amount)
         );
     }
 
@@ -131,7 +130,7 @@ public class WeaponPurchaseService {
             throw new IllegalArgumentException("no weapons to sell");
         }
         Map<String, Integer> sold = new LinkedHashMap<>();
-        final int[] totalGold = {0};
+        final long[] totalGold = {0L};
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
             List<WeaponInstance> targets = weaponStorageService.requireSpare(save, instanceIds, "sale");
             sold.clear();
@@ -145,9 +144,9 @@ public class WeaponPurchaseService {
         });
         String weaponId = sold.size() == 1 ? sold.keySet().iterator().next() : "batch";
         int amount = instanceIds.size();
-        int investedGold = sold.size() == 1 ? weaponSalePriceService.investedGoldFor(weaponId) : 0;
+        long investedGold = sold.size() == 1 ? weaponSalePriceService.investedGoldFor(weaponId) : 0L;
         double profitMultiplier = sold.size() == 1 ? weaponSalePriceService.profitMultiplierFor(weaponId) : 0.0;
-        int unitGoldPrice = sold.size() == 1 ? weaponSalePriceService.findPrice(weaponId) : 0;
+        long unitGoldPrice = sold.size() == 1 ? weaponSalePriceService.findPrice(weaponId) : 0L;
         rewardLogService.logMaterialRewards(userId, "weapon_sale", weaponId, Map.of(PlayerSaveService.GOLD_MATERIAL_ID, totalGold[0]));
         economyLogService.logMaterialDeltas(
                 userId,
@@ -179,26 +178,6 @@ public class WeaponPurchaseService {
         );
     }
 
-    private void assertEnoughMaterials(Map<String, Integer> currentMaterials, Map<String, Integer> cost) {
-        for (Map.Entry<String, Integer> entry : cost.entrySet()) {
-            int owned = currentMaterials.getOrDefault(entry.getKey(), 0);
-            if (owned < entry.getValue()) {
-                throw new IllegalArgumentException("not enough materials: " + entry.getKey());
-            }
-        }
-    }
-
-    private Map<String, Integer> deductMaterials(Map<String, Integer> currentMaterials, Map<String, Integer> cost) {
-        Map<String, Integer> remaining = new LinkedHashMap<>(currentMaterials);
-        for (Map.Entry<String, Integer> entry : cost.entrySet()) {
-            remaining.merge(entry.getKey(), -entry.getValue(), Integer::sum);
-            if (remaining.getOrDefault(entry.getKey(), 0) <= 0) {
-                remaining.remove(entry.getKey());
-            }
-        }
-        return Map.copyOf(remaining);
-    }
-
     private Map<String, Integer> calculateCost(WeaponDefinition weapon) {
         return weaponPurchaseCostService.findCost(weapon.id());
     }
@@ -222,19 +201,19 @@ public class WeaponPurchaseService {
             String weaponId,
             long instanceId,
             Map<String, Integer> cost,
-            Map<String, Integer> remainingMaterials,
+            Map<String, Long> remainingMaterials,
             String equippedWeaponId
     ) {
     }
 
     public record SalePreview(
             String weaponId,
-            int investedGold,
-            int sellGold,
+            long investedGold,
+            long sellGold,
             double profitMultiplier,
             boolean willFallbackToStarter,
-            int unitGoldPrice,
-            int totalGold
+            long unitGoldPrice,
+            long totalGold
     ) {
     }
 
@@ -243,12 +222,12 @@ public class WeaponPurchaseService {
             String weaponId,
             int amount,
             List<Long> instanceIds,
-            int investedGold,
+            long investedGold,
             double profitMultiplier,
             boolean willFallbackToStarter,
-            int unitGoldPrice,
-            int totalGold,
-            int remainingGold,
+            long unitGoldPrice,
+            long totalGold,
+            long remainingGold,
             String equippedWeaponId,
             Map<String, Integer> weaponInventory
     ) {

@@ -272,6 +272,8 @@ def cross_validate() -> list[str]:
                 f"{MIN_SELL_PROFIT_MULTIPLIER}"
             )
 
+    errors.extend(validate_growth_curve(weapons_by_id, enhance_cost_by_weapon_id, sale_prices))
+
     failure_rewards = load_json(DATA_DIR / "failure_rewards.json")
     reward_group_ids = [row["groupId"] for row in failure_rewards]
     if len(reward_group_ids) != len(set(reward_group_ids)):
@@ -394,6 +396,30 @@ def cross_validate() -> list[str]:
     save_schema = load_json(SCHEMA_DIR / "save_data.schema.json")
     errors.extend(validate_schema(save_schema, default_save, "save_data.schema.json(default save)"))
 
+    return errors
+
+
+LONG_MAX = 2**63 - 1
+
+
+def validate_growth_curve(weapons_by_id: dict, enhance_cost_by_weapon_id: dict, sale_prices: list) -> list:
+    """plan/08 골드 성장 곡선: attack power rises along every sword chain, enhance gold rises within a
+    grade, and every gold value fits the server's 64-bit long."""
+    errors = []
+    for weapon_id, weapon in weapons_by_id.items():
+        next_id = weapon.get("nextWeaponId")
+        if next_id and next_id in weapons_by_id:
+            if weapons_by_id[next_id]["attackPower"] <= weapon["attackPower"]:
+                errors.append(f"weapons.json: attackPower must rise from {weapon_id} to {next_id}")
+            same_grade = weapons_by_id[next_id]["grade"] == weapon["grade"]
+            if same_grade and enhance_cost_by_weapon_id.get(next_id, 0) <= enhance_cost_by_weapon_id.get(weapon_id, 0):
+                errors.append(f"enhance_costs.json: goldCost must rise from {weapon_id} to {next_id}")
+    values = [("weapons.json attackPower", w["attackPower"]) for w in weapons_by_id.values()]
+    values += [("enhance_costs.json goldCost", v) for v in enhance_cost_by_weapon_id.values()]
+    values += [("weapon_sale_prices.json goldPrice", row["goldPrice"]) for row in sale_prices]
+    for label, value in values:
+        if value > LONG_MAX:
+            errors.append(f"{label}: {value} does not fit a 64-bit long")
     return errors
 
 

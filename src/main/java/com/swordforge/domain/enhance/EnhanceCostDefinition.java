@@ -5,7 +5,7 @@ import java.util.Map;
 /** Enhancement fee for a slot: gold plus optional materials (grade material, consumed whatever the outcome). */
 public record EnhanceCostDefinition(
         String weaponId,
-        int goldCost,
+        long goldCost,
         Map<String, Integer> materials
 ) {
     public EnhanceCostDefinition {

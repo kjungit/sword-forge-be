@@ -9,7 +9,7 @@ public record WeaponPurchaseResponse(
         String weaponId,
         long instanceId,
         Map<String, Integer> cost,
-        Map<String, Integer> remainingMaterials,
+        Map<String, Long> remainingMaterials,
         String equippedWeaponId
 ) {
     public static WeaponPurchaseResponse from(WeaponPurchaseService.PurchaseResult result) {

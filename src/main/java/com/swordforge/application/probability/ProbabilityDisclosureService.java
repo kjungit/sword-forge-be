@@ -72,7 +72,7 @@ public class ProbabilityDisclosureService {
         double adjustedSuccessRate = enhancementAvailable
                 ? Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus)
                 : 0.0;
-        int goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0;
+        long goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0L;
 
         return new EnhanceProbability(
                 userId,
@@ -115,7 +115,7 @@ public class ProbabilityDisclosureService {
             double baseSuccessRate,
             double failRate,
             double adjustedSuccessRate,
-            int goldCost,
+            long goldCost,
             boolean protectionSelected,
             double protectionBonus,
             String rateBoostItemId,

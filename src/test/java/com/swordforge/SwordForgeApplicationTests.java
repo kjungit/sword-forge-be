@@ -46,10 +46,13 @@ class SwordForgeApplicationTests {
 
     @Test
     void loadsGoldEconomyPrices() {
-        Assertions.assertEquals(36, weaponSalePriceService.investedGoldFor("jade_rare_03"));
-        Assertions.assertEquals(72, weaponSalePriceService.findPrice("jade_rare_03"));
+        // plan/08 table: normal_01..09 + rare_01..02 enhance gold; the table price (74만) is above 2x invested
+        Assertions.assertEquals(320_590, weaponSalePriceService.investedGoldFor("jade_rare_03"));
+        Assertions.assertEquals(740_000, weaponSalePriceService.findPrice("jade_rare_03"));
         Assertions.assertTrue(weaponSalePriceService.findPrice("jade_rare_03") >= weaponSalePriceService.investedGoldFor("jade_rare_03") * 2);
-        Assertions.assertEquals(5, enhanceCostService.findCost("jade_normal_10"));
+        Assertions.assertEquals(50_000, enhanceCostService.findCost("jade_normal_10"));
+        // legendary gold is past the int range
+        Assertions.assertEquals(1_000_000_000_000L, enhanceCostService.findCost("jade_legendary_04"));
         Assertions.assertEquals(40, itemPurchasePriceService.findPrice("enhance_rate_boost_5"));
     }
 }

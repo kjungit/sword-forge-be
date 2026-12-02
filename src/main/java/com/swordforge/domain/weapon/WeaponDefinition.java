@@ -6,7 +6,7 @@ public record WeaponDefinition(
         String nameEn,
         Grade grade,
         int stage,
-        int attackPower,
+        long attackPower,
         double successRate,
         double failRate,
         String failureRewardGroup,

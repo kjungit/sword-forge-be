@@ -33,10 +33,10 @@ public class EconomyTransactionLogEntity {
     private String resourceId;
 
     @Column(name = "amount", nullable = false)
-    private int amount;
+    private long amount;
 
     @Column(name = "balance_after")
-    private Integer balanceAfter;
+    private Long balanceAfter;
 
     @Column(name = "details_json", nullable = false, columnDefinition = "text")
     private String detailsJson;
@@ -53,8 +53,8 @@ public class EconomyTransactionLogEntity {
             String referenceId,
             String resourceKind,
             String resourceId,
-            int amount,
-            Integer balanceAfter,
+            long amount,
+            Long balanceAfter,
             String detailsJson,
             Instant createdAt
     ) {
@@ -93,11 +93,11 @@ public class EconomyTransactionLogEntity {
         return resourceId;
     }
 
-    public int getAmount() {
+    public long getAmount() {
         return amount;
     }
 
-    public Integer getBalanceAfter() {
+    public Long getBalanceAfter() {
         return balanceAfter;
     }
 

@@ -33,7 +33,7 @@ public class RewardGrantLogEntity {
     private String rewardId;
 
     @Column(name = "amount", nullable = false)
-    private int amount;
+    private long amount;
 
     @Column(name = "details_json", nullable = false, columnDefinition = "text")
     private String detailsJson;
@@ -50,7 +50,7 @@ public class RewardGrantLogEntity {
             String sourceId,
             String rewardKind,
             String rewardId,
-            int amount,
+            long amount,
             String detailsJson,
             Instant createdAt
     ) {
@@ -88,7 +88,7 @@ public class RewardGrantLogEntity {
         return rewardId;
     }
 
-    public int getAmount() {
+    public long getAmount() {
         return amount;
     }
 

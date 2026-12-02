@@ -203,7 +203,7 @@ class GameFlowIntegrationTests {
                 .andExpect(jsonPath("$.data.weapons[?(@.weaponId == 'jade_normal_02')].locked").value(false));
 
         WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "jade_normal_02", 1);
-        Assertions.assertEquals(14, result.remainingGold());
+        Assertions.assertEquals(210, result.remainingGold());
     }
 
     @Test
@@ -321,8 +321,9 @@ class GameFlowIntegrationTests {
 
         WeaponPurchaseService.SaleResult result = weaponPurchaseService.sell(userId, "jade_normal_02", 1);
 
-        Assertions.assertEquals(4, result.totalGold());
-        Assertions.assertEquals(14, result.remainingGold());
+        // normal_02 sells for twice the gold invested to reach it (normal_01 enhance: 100)
+        Assertions.assertEquals(200, result.totalGold());
+        Assertions.assertEquals(210, result.remainingGold());
         Assertions.assertEquals("jade_normal_03", result.equippedWeaponId());
         Assertions.assertFalse(result.weaponInventory().containsKey("jade_normal_02"));
         Assertions.assertTrue(result.weaponInventory().containsKey("jade_normal_01"));
@@ -333,8 +334,9 @@ class GameFlowIntegrationTests {
         WeaponPurchaseService.SalePreview preview = weaponPurchaseService.salePreview("jade_normal_10");
 
         Assertions.assertEquals("jade_normal_10", preview.weaponId());
-        Assertions.assertEquals(25, preview.investedGold());
-        Assertions.assertEquals(50, preview.sellGold());
+        // normal_01..09 enhance gold (plan/08 table): 100 + 200 + ... + 25,000
+        Assertions.assertEquals(50_590, preview.investedGold());
+        Assertions.assertEquals(101_180, preview.sellGold());
         Assertions.assertEquals(2.0, preview.profitMultiplier(), 0.0001);
     }
 
@@ -466,7 +468,7 @@ class GameFlowIntegrationTests {
         Assertions.assertEquals("jade_normal_02", preview.nextWeaponId());
         Assertions.assertEquals(0.97, preview.baseSuccessRate(), 0.0001);
         Assertions.assertEquals(0.97, preview.successRate(), 0.0001);
-        Assertions.assertEquals(1, preview.goldCost());
+        Assertions.assertEquals(100, preview.goldCost());
         Assertions.assertTrue(preview.requiredItems().isEmpty());
         Assertions.assertTrue(preview.canBreak());
         Assertions.assertTrue(preview.canAfford());
@@ -479,7 +481,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_normal_01",
-                Map.of("gold", 20),
+                Map.of("gold", 1_000),
                 Map.of("basic_protection_ticket", 1, "enhance_rate_boost_10", 1),
                 Map.of("jade_normal_01", 1),
                 List.of("jade_normal_01"),
@@ -507,7 +509,7 @@ class GameFlowIntegrationTests {
         EnhanceService.EnhancePreview boosted = enhanceService.preview(userId, "jade_normal_01", false, "enhance_rate_boost_10");
         Assertions.assertEquals(1.0, boosted.adjustedSuccessRate(), 0.0001);
         Assertions.assertEquals(0.0, boosted.destroyChance(), 0.0001);
-        Assertions.assertEquals(19, result.remainingGold());
+        Assertions.assertEquals(900, result.remainingGold());
         Assertions.assertTrue(result.remainingMaterials().containsKey("gold"));
     }
 
@@ -517,7 +519,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -546,7 +548,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_normal_01",
-                Map.of("gold", 20),
+                Map.of("gold", 1_000),
                 Map.of(),
                 Map.of("jade_normal_01", 1),
                 List.of("jade_normal_01"),
@@ -561,7 +563,7 @@ class GameFlowIntegrationTests {
 
         Assertions.assertEquals("jade_normal_02", result.currentWeaponId());
         Assertions.assertEquals("jade_normal_02", result.equippedWeaponId());
-        Assertions.assertEquals(19, result.remainingMaterials().get("gold"));
+        Assertions.assertEquals(900L, result.remainingMaterials().get("gold"));
         Assertions.assertTrue(result.canRetry());
         Assertions.assertNotNull(result.nextPreview());
         Assertions.assertEquals("jade_normal_03", result.nextPreview().nextWeaponId());
@@ -625,7 +627,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -643,7 +645,7 @@ class GameFlowIntegrationTests {
         Assertions.assertEquals("jade_rare_01", updated.currentWeaponId());
         Assertions.assertTrue(updated.weaponInventory().containsKey("jade_rare_01"));
         Assertions.assertTrue(updated.materials().containsKey("blue_black_jade_fragment"));
-        Assertions.assertEquals(95, updated.materials().get("gold"));
+        Assertions.assertEquals(10_000_000L - 100_000L, updated.materials().get("gold"));
     }
 
     @Test
@@ -652,7 +654,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -682,7 +684,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of("middle_protection_ticket", 1),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -755,8 +757,8 @@ class GameFlowIntegrationTests {
                         .param("resourceId", "gold"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].amount").value(4))
-                .andExpect(jsonPath("$.data.content[0].balanceAfter").value(104));
+                .andExpect(jsonPath("$.data.content[0].amount").value(200))
+                .andExpect(jsonPath("$.data.content[0].balanceAfter").value(300));
 
         mockMvc.perform(get("/api/v1/logs/economy/{userId}", userId)
                         .param("transactionType", "item_purchase_gold_cost")
@@ -764,7 +766,7 @@ class GameFlowIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].amount").value(-40))
-                .andExpect(jsonPath("$.data.content[0].balanceAfter").value(64));
+                .andExpect(jsonPath("$.data.content[0].balanceAfter").value(260));
     }
 
     @Test
@@ -773,7 +775,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_07",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of("enhance_rate_boost_10", 1),
                 Map.of("jade_normal_01", 1, "jade_rare_07", 1),
                 List.of("jade_normal_01", "jade_rare_07"),
@@ -823,7 +825,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),
@@ -841,7 +843,7 @@ class GameFlowIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_rare_01",
-                Map.of("gold", 100, "blue_black_jade_fragment", 20),
+                Map.of("gold", 10_000_000, "blue_black_jade_fragment", 20),
                 Map.of(),
                 Map.of("jade_normal_01", 1, "jade_rare_01", 1),
                 List.of("jade_normal_01", "jade_rare_01"),

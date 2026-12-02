@@ -9,7 +9,7 @@ public record WeaponResponse(
         String nameEn,
         String grade,
         int stage,
-        int attackPower,
+        long attackPower,
         double successRate,
         double failRate,
         String failureRewardGroup,

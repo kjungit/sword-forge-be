@@ -9,12 +9,12 @@ public record WeaponSaleResponse(
         String weaponId,
         int amount,
         java.util.List<Long> instanceIds,
-        int investedGold,
+        long investedGold,
         double profitMultiplier,
         boolean willFallbackToStarter,
-        int unitGoldPrice,
-        int totalGold,
-        int remainingGold,
+        long unitGoldPrice,
+        long totalGold,
+        long remainingGold,
         String equippedWeaponId,
         Map<String, Integer> weaponInventory
 ) {

@@ -9,9 +9,9 @@ public record SpecialItemResponse(
         String effect,
         String description,
         // Shop price in gold; null when the item is not sold for gold.
-        Integer goldPrice
+        Long goldPrice
 ) {
-    public static SpecialItemResponse from(SpecialItemDefinition definition, Integer goldPrice) {
+    public static SpecialItemResponse from(SpecialItemDefinition definition, Long goldPrice) {
         return new SpecialItemResponse(
                 definition.id(),
                 definition.nameKo(),

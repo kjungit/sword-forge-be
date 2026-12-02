@@ -24,6 +24,15 @@ OUTPUT_CSV = ROOT / "outputs/balance_result.csv"
 OUTPUT_MD = ROOT / "outputs/balance_summary.md"
 MIN_PROFIT_MULTIPLIER = 2.0
 GRADE_ORDER = {"normal": 0, "rare": 1, "epic": 2, "legendary": 3}
+# Server PlayerSaveService.DEFAULT_STARTING_GOLD: a new save starts with this; mid-game segments start with 0.
+DEFAULT_STARTING_GOLD = 100_000
+# Server IdleIncomeService: one strike per second, gold per strike = attack x region bonus (+10% per region from 2).
+STRIKES_PER_SECOND = 1
+
+
+def gold_per_strike(attack_power: int, region: int) -> int:
+    """Mirror of IdleIncomeService.goldPerStrike: attack x (10 + region - 1) / 10, rounded down."""
+    return attack_power * (10 + region - 1) // 10
 
 
 @dataclass(frozen=True)
@@ -31,6 +40,7 @@ class Weapon:
     id: str
     grade: str
     stage: int
+    attack_power: int
     success_rate: float
     fail_rate: float
     failure_reward_group: str
@@ -44,6 +54,7 @@ def load_weapons() -> List[Weapon]:
             id=item["id"],
             grade=item["grade"],
             stage=item["stage"],
+            attack_power=item["attackPower"],
             success_rate=item["successRate"],
             fail_rate=item["failRate"],
             failure_reward_group=item["failureRewardGroup"],
@@ -371,28 +382,6 @@ def choose_best_owned_progressable_weapon(inventory: Counter, weapons_by_id: Dic
     return max(owned, key=lambda weapon: (grade_order(weapon.grade), weapon.stage)).id
 
 
-def sell_spare_weapon_for_gold(
-    current_weapon_id: str,
-    inventory: Counter,
-    materials: Counter,
-    sale_prices: Dict[str, int],
-    weapons_by_id: Dict[str, Weapon],
-) -> int:
-    sellable = [
-        weapons_by_id[weapon_id]
-        for weapon_id, amount in inventory.items()
-        if amount > 0 and weapon_id != current_weapon_id and weapon_id in weapons_by_id
-    ]
-    if not sellable:
-        return 0
-
-    weapon = min(sellable, key=lambda candidate: (grade_order(candidate.grade), candidate.stage))
-    remove_exact(inventory, weapon.id, 1)
-    gold = sale_prices[weapon.id]
-    materials["gold"] += gold
-    return gold
-
-
 def ensure_grade_floor(
     inventory: Counter,
     unlocked: List[str],
@@ -426,12 +415,15 @@ def simulate_once(
     sale_prices: Dict[str, int],
     enhance_costs: Dict[str, int],
     max_attempts: int,
+    region: int,
 ) -> dict:
     current_weapon_id = start_weapon_id
     unlocked = [start_weapon_id]
     weapon_inventory = Counter({start_weapon_id: 1})
-    initial_gold = max(20, sale_prices[start_weapon_id])
+    # A new save starts with the server's starting gold; later segments start from 0 and live on idle gold.
+    initial_gold = DEFAULT_STARTING_GOLD if start_weapon_id == "normal_01" else 0
     materials = Counter({"gold": initial_gold})
+    idle_seconds = 0
     pity_stacks = Counter()
     material_sources = Counter()
     material_sources["gold"] += initial_gold
@@ -489,19 +481,17 @@ def simulate_once(
 
         success_rate, _fail_rate = enhance_table[current_weapon_id]
         gold_cost = enhance_costs[current_weapon_id]
-        while materials.get("gold", 0) < gold_cost:
-            sold_gold = sell_spare_weapon_for_gold(
-                current_weapon_id,
-                weapon_inventory,
-                materials,
-                sale_prices,
-                weapons_by_id,
-            )
-            if sold_gold <= 0:
+        shortfall = gold_cost - materials.get("gold", 0)
+        if shortfall > 0:
+            # Wait on the seal stone: the equipped sword earns attack x region bonus per second (server time).
+            per_second = gold_per_strike(weapon.attack_power, region) * STRIKES_PER_SECOND
+            if per_second <= 0:
                 break
-            material_sources["gold"] += sold_gold
-        if materials.get("gold", 0) < gold_cost:
-            break
+            seconds = -(-shortfall // per_second)
+            idle_seconds += seconds
+            earned = seconds * per_second
+            materials["gold"] += earned
+            material_sources["gold"] += earned
         material_cost = ENHANCE_MATERIAL_COSTS.get(current_weapon_id, {})
         for material_id, amount in material_cost.items():
             if materials.get(material_id, 0) < amount:
@@ -562,6 +552,8 @@ def simulate_once(
         "cap_resets": cap_resets,
         "reached": current_weapon_id == target_weapon_id,
         "initial_gold": initial_gold,
+        "idle_seconds": idle_seconds,
+        "region": region,
         "material_sources": dict(material_sources),
         "material_sinks": dict(material_sinks),
         "remaining_materials": dict(materials),
@@ -644,6 +636,7 @@ def segment_summary(rows: List[dict]) -> List[str]:
         destructions = [row["destructions"] for row in segment_rows]
         repurchases = [row["repurchases"] for row in segment_rows]
         cap_resets = [row["cap_resets"] for row in segment_rows]
+        idle_hours = [row["idle_seconds"] / 3600 for row in segment_rows]
         lines.extend([
             f"### {key[0]} -> {key[1]}",
             "",
@@ -656,6 +649,8 @@ def segment_summary(rows: List[dict]) -> List[str]:
             f"- mean destructions: {statistics.mean(destructions):.2f}",
             f"- mean repurchases: {statistics.mean(repurchases):.2f}",
             f"- mean cap resets: {statistics.mean(cap_resets):.2f}",
+            f"- mean idle hours (gold wait, region {segment_rows[0]['region']}): {statistics.mean(idle_hours):.2f}",
+            f"- p90 idle hours: {percentile(idle_hours, 0.90):.2f}",
             "",
         ])
     return lines
@@ -665,6 +660,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Sword Forge balance simulator")
     parser.add_argument("--runs", type=int, default=10000)
     parser.add_argument("--max-attempts", type=int, default=5000)
+    parser.add_argument("--region", type=int, default=1, help="seal stone region for idle gold (bonus +10%% per region from 2)")
     args = parser.parse_args()
 
     weapons = load_weapons()
@@ -703,6 +699,7 @@ def main() -> None:
                     sale_prices=sale_prices,
                     enhance_costs=enhance_costs,
                     max_attempts=args.max_attempts,
+                    region=args.region,
                 )
             )
 
@@ -719,6 +716,8 @@ def main() -> None:
                     "cap_resets",
                     "reached",
                     "initial_gold",
+                    "idle_seconds",
+                    "region",
                     "material_sources",
                     "material_sinks",
                     "remaining_materials",

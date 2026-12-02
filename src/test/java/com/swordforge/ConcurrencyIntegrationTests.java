@@ -37,7 +37,7 @@ class ConcurrencyIntegrationTests {
         playerSaveService.upsert(new PlayerSaveData(
                 userId,
                 "jade_normal_01",
-                Map.of("gold", 100),
+                Map.of("gold", 1_000),
                 Map.of(),
                 Map.of("jade_normal_01", 1),
                 List.of("jade_normal_01"),
@@ -57,7 +57,7 @@ class ConcurrencyIntegrationTests {
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals("jade_normal_02", updated.currentWeaponId());
         Assertions.assertEquals(1, updated.weaponInventory().get("jade_normal_02"));
-        Assertions.assertEquals(99, updated.materials().get("gold"));
+        Assertions.assertEquals(900L, updated.materials().get("gold"));
     }
 
     @Test
@@ -85,7 +85,7 @@ class ConcurrencyIntegrationTests {
 
         PlayerSaveData updated = playerSaveService.getOrCreate(userId);
         Assertions.assertFalse(updated.weaponInventory().containsKey("jade_normal_02"));
-        Assertions.assertEquals(4, updated.materials().get("gold"));
+        Assertions.assertEquals(200L, updated.materials().get("gold"));
     }
 
     private List<ConcurrentResult> runConcurrently(int workers, ThrowingRunnable action) throws Exception {

@@ -23,7 +23,8 @@
     "currentWeaponId": { "type": "string", "minLength": 1 },
     "materials": {
       "type": "object",
-      "additionalProperties": { "type": "integer", "minimum": 0 }
+      "description": "Owned materials including gold; 64-bit amounts (server long), plan/08",
+      "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
     },
     "specialItems": {
       "type": "object",

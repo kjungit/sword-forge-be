@@ -23,8 +23,8 @@ public class EnhanceCostService {
 
     private final ObjectMapper objectMapper;
     private final WeaponCatalogService weaponCatalogService;
-    private Map<String, Integer> costByWeaponId = Map.of();
-    private Map<String, Integer> investedGoldByWeaponId = Map.of();
+    private Map<String, Long> costByWeaponId = Map.of();
+    private Map<String, Long> investedGoldByWeaponId = Map.of();
     private Map<String, Map<String, Integer>> materialsByWeaponId = Map.of();
 
     public EnhanceCostService(ObjectMapper objectMapper, WeaponCatalogService weaponCatalogService) {
@@ -36,7 +36,7 @@ public class EnhanceCostService {
     void loadEnhanceCosts() {
         try (InputStream inputStream = new ClassPathResource("data/enhance_costs.json").getInputStream()) {
             List<EnhanceCostDefinition> definitions = objectMapper.readValue(inputStream, COST_LIST_TYPE);
-            LinkedHashMap<String, Integer> indexed = new LinkedHashMap<>();
+            LinkedHashMap<String, Long> indexed = new LinkedHashMap<>();
             LinkedHashMap<String, Map<String, Integer>> materials = new LinkedHashMap<>();
             for (EnhanceCostDefinition definition : definitions) {
                 materials.put(definition.weaponId(), definition.materials());
@@ -53,8 +53,8 @@ public class EnhanceCostService {
         }
     }
 
-    public int findCost(String weaponId) {
-        Integer cost = costByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
+    public long findCost(String weaponId) {
+        Long cost = costByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (cost == null) {
             throw new IllegalArgumentException("unknown enhance cost weapon id: " + weaponId);
         }
@@ -66,23 +66,23 @@ public class EnhanceCostService {
         return materialsByWeaponId.getOrDefault(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId), Map.of());
     }
 
-    public int investedGoldFor(String weaponId) {
-        Integer investedGold = investedGoldByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
+    public long investedGoldFor(String weaponId) {
+        Long investedGold = investedGoldByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (investedGold == null) {
             throw new IllegalArgumentException("unknown invested gold weapon id: " + weaponId);
         }
         return investedGold;
     }
 
-    private Map<String, Integer> calculateInvestedGold(Map<String, Integer> indexedCosts) {
+    private Map<String, Long> calculateInvestedGold(Map<String, Long> indexedCosts) {
         List<WeaponDefinition> orderedWeapons = weaponCatalogService.findAllSlots().stream()
                 .sorted(Comparator
                         .comparing((WeaponDefinition weapon) -> weapon.grade().ordinal())
                         .thenComparingInt(WeaponDefinition::stage))
                 .toList();
 
-        LinkedHashMap<String, Integer> invested = new LinkedHashMap<>();
-        int cumulativeGold = 0;
+        LinkedHashMap<String, Long> invested = new LinkedHashMap<>();
+        long cumulativeGold = 0;
         for (WeaponDefinition weapon : orderedWeapons) {
             invested.put(weapon.id(), cumulativeGold);
 
@@ -92,7 +92,7 @@ public class EnhanceCostService {
             }
             WeaponDefinition nextWeapon = weaponCatalogService.findById(nextWeaponId); // same slot numbers in every lineage
             if (nextWeapon.grade() == weapon.grade()) {
-                cumulativeGold += indexedCosts.getOrDefault(weapon.id(), 0);
+                cumulativeGold += indexedCosts.getOrDefault(weapon.id(), 0L);
             }
         }
         return Map.copyOf(invested);

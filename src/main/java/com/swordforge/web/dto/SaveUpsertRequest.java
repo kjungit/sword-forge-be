@@ -16,7 +16,7 @@ public record SaveUpsertRequest(
         Long nextInstanceId,
         List<String> unlockedLineages,
         String currentWeaponId,
-        @NotNull Map<String, Integer> materials,
+        @NotNull Map<String, Long> materials,
         @NotNull Map<String, Integer> specialItems,
         Map<String, Integer> weaponInventory,
         List<String> lockedWeaponIds,

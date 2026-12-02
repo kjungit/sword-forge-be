@@ -7,6 +7,6 @@
   "required": ["itemId", "goldPrice"],
   "properties": {
     "itemId": { "type": "string", "minLength": 1 },
-    "goldPrice": { "type": "integer", "minimum": 0 }
+    "goldPrice": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807, "description": "64-bit (server long), plan/08" }
   }
 }

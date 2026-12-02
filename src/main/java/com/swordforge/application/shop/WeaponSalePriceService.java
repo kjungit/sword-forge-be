@@ -23,7 +23,7 @@ public class WeaponSalePriceService {
 
     private final ObjectMapper objectMapper;
     private final EnhanceCostService enhanceCostService;
-    private Map<String, Integer> priceByWeaponId = Map.of();
+    private Map<String, Long> priceByWeaponId = Map.of();
 
     public WeaponSalePriceService(ObjectMapper objectMapper, EnhanceCostService enhanceCostService) {
         this.objectMapper = objectMapper;
@@ -34,7 +34,7 @@ public class WeaponSalePriceService {
     void loadSalePrices() {
         try (InputStream inputStream = new ClassPathResource("data/weapon_sale_prices.json").getInputStream()) {
             List<WeaponSalePriceDefinition> definitions = objectMapper.readValue(inputStream, SALE_PRICE_LIST_TYPE);
-            LinkedHashMap<String, Integer> indexed = new LinkedHashMap<>();
+            LinkedHashMap<String, Long> indexed = new LinkedHashMap<>();
             for (WeaponSalePriceDefinition definition : definitions) {
                 if (indexed.containsKey(definition.weaponId())) {
                     throw new IllegalStateException("duplicate sale price weapon id: " + definition.weaponId());
@@ -47,30 +47,30 @@ public class WeaponSalePriceService {
         }
     }
 
-    public int findPrice(String weaponId) {
-        Integer price = priceByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
+    public long findPrice(String weaponId) {
+        Long price = priceByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (price == null) {
             throw new IllegalArgumentException("unknown sale price weapon id: " + weaponId);
         }
-        int investedGold = investedGoldFor(weaponId);
-        int minimumLoopPrice = (int) Math.ceil(investedGold * MIN_PROFIT_MULTIPLIER);
+        long investedGold = investedGoldFor(weaponId);
+        long minimumLoopPrice = (long) Math.ceil(investedGold * MIN_PROFIT_MULTIPLIER);
         return Math.max(price, minimumLoopPrice);
     }
 
-    public int configuredPriceFor(String weaponId) {
-        Integer price = priceByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
+    public long configuredPriceFor(String weaponId) {
+        Long price = priceByWeaponId.get(com.swordforge.domain.weapon.WeaponIds.slotOf(weaponId));
         if (price == null) {
             throw new IllegalArgumentException("unknown sale price weapon id: " + weaponId);
         }
         return price;
     }
 
-    public int investedGoldFor(String weaponId) {
+    public long investedGoldFor(String weaponId) {
         return enhanceCostService.investedGoldFor(weaponId);
     }
 
     public double profitMultiplierFor(String weaponId) {
-        int investedGold = investedGoldFor(weaponId);
+        long investedGold = investedGoldFor(weaponId);
         if (investedGold <= 0) {
             return MIN_PROFIT_MULTIPLIER;
         }

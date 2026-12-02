@@ -155,7 +155,7 @@ public class WeaponDismantleService {
             Map<String, Integer> dismantledWeapons,
             List<Long> dismantledInstanceIds,
             Map<String, Integer> gainedMaterials,
-            Map<String, Integer> remainingMaterials,
+            Map<String, Long> remainingMaterials,
             Map<String, Integer> weaponInventory,
             String equippedWeaponId
     ) {

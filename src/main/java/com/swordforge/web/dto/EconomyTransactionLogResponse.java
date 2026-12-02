@@ -11,8 +11,8 @@ public record EconomyTransactionLogResponse(
         String referenceId,
         String resourceKind,
         String resourceId,
-        int amount,
-        Integer balanceAfter,
+        long amount,
+        Long balanceAfter,
         String detailsJson,
         Instant createdAt
 ) {

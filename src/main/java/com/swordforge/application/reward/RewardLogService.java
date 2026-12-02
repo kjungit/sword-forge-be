@@ -24,15 +24,15 @@ public class RewardLogService {
     }
 
     @Transactional
-    public void logMaterialRewards(String userId, String sourceType, String sourceId, Map<String, Integer> rewards) {
-        for (Map.Entry<String, Integer> entry : rewards.entrySet()) {
+    public void logMaterialRewards(String userId, String sourceType, String sourceId, Map<String, ? extends Number> rewards) {
+        for (Map.Entry<String, ? extends Number> entry : rewards.entrySet()) {
             rewardGrantLogRepository.save(new RewardGrantLogEntity(
                     userId,
                     sourceType,
                     sourceId,
                     "material",
                     entry.getKey(),
-                    entry.getValue(),
+                    entry.getValue().longValue(),
                     writeJson(Map.of("rewards", rewards)),
                     Instant.now()
             ));

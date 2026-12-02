@@ -122,7 +122,7 @@ public class EnhanceService {
             supportBonus = enhanceSupportService.evaluate(weapon, save, supportInstanceIds).bonus();
             adjustedSuccessRate = enhanceSupportService.applyBonus(adjustedSuccessRate, supportBonus);
         }
-        int goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0;
+        long goldCost = enhancementAvailable ? enhanceCostService.findCost(weaponId) : 0L;
         Map<String, Integer> materialCost = enhancementAvailable ? enhanceCostService.findMaterialCost(weaponId) : Map.of();
         List<ResourceRequirement> requiredItems = requiredItems(effectiveProtection, protectionItemId, rateBoostItem, materialCost);
         List<MissingResource> missingResources = missingResources(save, goldCost, requiredItems);
@@ -205,7 +205,7 @@ public class EnhanceService {
             throw new IllegalArgumentException("current weapon mismatch: " + currentSave.currentWeaponId());
         }
         String nextWeaponId = resolveNextWeaponId(weapon);
-        int goldCost = enhanceCostService.findCost(weaponId);
+        long goldCost = enhanceCostService.findCost(weaponId);
         Map<String, Integer> materialCost = enhanceCostService.findMaterialCost(weaponId);
         String pityKey = weapon.grade().code();
         int pityStackBefore = currentSave.pityStacks().getOrDefault(pityKey, 0);
@@ -232,7 +232,7 @@ public class EnhanceService {
             throw new IllegalArgumentException("not enough gold");
         }
         for (Map.Entry<String, Integer> cost : materialCost.entrySet()) {
-            if (currentSave.materials().getOrDefault(cost.getKey(), 0) < cost.getValue()) {
+            if (PlayerSaveService.amountOf(currentSave.materials(), cost.getKey()) < cost.getValue()) {
                 throw new IllegalArgumentException("not enough materials: " + cost.getKey());
             }
         }
@@ -250,10 +250,10 @@ public class EnhanceService {
                     .orElseThrow(() -> new IllegalArgumentException("no equipped weapon"));
             // Support swords are consumed whatever the outcome.
             PlayerSaveData base = weaponStorageService.remove(save, support.supportInstanceIds());
-            Map<String, Integer> materials = playerSaveService.mergeMaterials(
+            Map<String, Long> materials = playerSaveService.mergeMaterials(
                     playerSaveService.spendGold(base.materials(), goldCost), negate(materialCost));
             materials = playerSaveService.mergeMaterials(materials, failureRewards);
-            materials = dropEmpty(materials);
+            materials = PlayerSaveService.dropEmpty(materials);
             Map<String, Integer> updatedSpecialItems = effectiveProtection
                     ? removeItemCount(base.specialItems(), protectionItemId, 1)
                     : base.specialItems();
@@ -409,7 +409,7 @@ public class EnhanceService {
         return merged;
     }
 
-    private String protectionItemIdFor(Grade grade) {
+    public static String protectionItemIdFor(Grade grade) {
         return switch (grade) {
             case NORMAL -> "basic_protection_ticket";
             case RARE -> "middle_protection_ticket";
@@ -464,14 +464,14 @@ public class EnhanceService {
 
     private List<MissingResource> missingResources(
             PlayerSaveData save,
-            int goldCost,
+            long goldCost,
             List<ResourceRequirement> requiredItems
     ) {
         if (save == null) {
             return List.of();
         }
         List<MissingResource> missingResources = new ArrayList<>();
-        int ownedGold = playerSaveService.goldOf(save.materials());
+        long ownedGold = playerSaveService.goldOf(save.materials());
         if (ownedGold < goldCost) {
             missingResources.add(new MissingResource(
                     "material",
@@ -482,10 +482,10 @@ public class EnhanceService {
             ));
         }
         for (ResourceRequirement requiredItem : requiredItems) {
-            int owned = switch (requiredItem.resourceKind()) {
+            long owned = switch (requiredItem.resourceKind()) {
                 case "special_item" -> save.specialItems().getOrDefault(requiredItem.resourceId(), 0);
-                case "material" -> save.materials().getOrDefault(requiredItem.resourceId(), 0);
-                default -> 0;
+                case "material" -> PlayerSaveService.amountOf(save.materials(), requiredItem.resourceId());
+                default -> 0L;
             };
             if (owned < requiredItem.amount()) {
                 missingResources.add(new MissingResource(
@@ -542,8 +542,8 @@ public class EnhanceService {
         return nextWeaponId;
     }
 
-    private static Map<String, Integer> costDeltas(int goldCost, Map<String, Integer> materialCost) {
-        Map<String, Integer> deltas = new LinkedHashMap<>(negate(materialCost));
+    private static Map<String, Long> costDeltas(long goldCost, Map<String, Integer> materialCost) {
+        Map<String, Long> deltas = new LinkedHashMap<>(PlayerSaveData.longs(negate(materialCost)));
         deltas.put(PlayerSaveService.GOLD_MATERIAL_ID, -goldCost);
         return deltas;
     }
@@ -552,16 +552,6 @@ public class EnhanceService {
         Map<String, Integer> negated = new LinkedHashMap<>();
         values.forEach((key, value) -> negated.put(key, -value));
         return negated;
-    }
-
-    private static Map<String, Integer> dropEmpty(Map<String, Integer> values) {
-        Map<String, Integer> result = new LinkedHashMap<>();
-        values.forEach((key, value) -> {
-            if (value != null && value > 0) {
-                result.put(key, value);
-            }
-        });
-        return Map.copyOf(result);
     }
 
     private String writeDetailsJson(Map<String, Object> value) {
@@ -579,7 +569,7 @@ public class EnhanceService {
             double successRate,
             double adjustedSuccessRate,
             double failRate,
-            int goldCost,
+            long goldCost,
             List<ResourceRequirement> requiredItems,
             boolean canBreak,
             boolean useProtectionAvailable,
@@ -617,11 +607,11 @@ public class EnhanceService {
             boolean protectionUsed,
             Map<String, Integer> failureRewards,
             String rateBoostItemId,
-            int goldCost,
-            int remainingGold,
+            long goldCost,
+            long remainingGold,
             String currentWeaponId,
             String equippedWeaponId,
-            Map<String, Integer> remainingMaterials,
+            Map<String, Long> remainingMaterials,
             EnhancePreview nextPreview,
             boolean canRetry,
             List<MissingResource> missingResources,
@@ -647,9 +637,9 @@ public class EnhanceService {
     public record MissingResource(
             String resourceKind,
             String resourceId,
-            int requiredAmount,
-            int ownedAmount,
-            int missingAmount
+            long requiredAmount,
+            long ownedAmount,
+            long missingAmount
     ) {
     }
 }

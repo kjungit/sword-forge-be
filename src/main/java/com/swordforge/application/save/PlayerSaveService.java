@@ -23,9 +23,10 @@ import java.util.function.Function;
 public class PlayerSaveService {
 
     public static final String GOLD_MATERIAL_ID = "gold";
-    public static final int DEFAULT_STARTING_GOLD = 100_000;
+    public static final long DEFAULT_STARTING_GOLD = 100_000L;
 
     private static final TypeReference<Map<String, Integer>> MAP_INTEGER_TYPE = new TypeReference<>() {};
+    private static final TypeReference<Map<String, Long>> MAP_LONG_TYPE = new TypeReference<>() {};
     private static final TypeReference<List<String>> LIST_STRING_TYPE = new TypeReference<>() {};
     private static final TypeReference<List<WeaponInstance>> WEAPON_LIST_TYPE = new TypeReference<>() {};
 
@@ -91,37 +92,72 @@ public class PlayerSaveService {
         return upsert(mutated);
     }
 
-    public Map<String, Integer> mergeMaterials(Map<String, Integer> currentMaterials, Map<String, Integer> addedMaterials) {
-        Map<String, Integer> merged = new LinkedHashMap<>(currentMaterials);
-        for (Map.Entry<String, Integer> entry : addedMaterials.entrySet()) {
-            merged.merge(entry.getKey(), entry.getValue(), Integer::sum);
+    /** Adds amounts (any number type, e.g. an int reward table) to the owned materials. */
+    public Map<String, Long> mergeMaterials(Map<String, Long> currentMaterials, Map<String, ? extends Number> addedMaterials) {
+        Map<String, Long> merged = new LinkedHashMap<>(currentMaterials);
+        for (Map.Entry<String, ? extends Number> entry : addedMaterials.entrySet()) {
+            merged.merge(entry.getKey(), entry.getValue().longValue(), Long::sum);
         }
         return Map.copyOf(merged);
     }
 
-    public int goldOf(Map<String, Integer> materials) {
-        return materials.getOrDefault(GOLD_MATERIAL_ID, 0);
+    /** Owned amount of one material (0 when missing). */
+    public static long amountOf(Map<String, Long> materials, String materialId) {
+        Long value = materials.get(materialId);
+        return value == null ? 0L : value;
     }
 
-    public Map<String, Integer> addGold(Map<String, Integer> materials, int amount) {
+    /**
+     * Takes a cost (any number type) from the owned materials; throws when one is short.
+     * Materials that reach 0 are removed.
+     */
+    public static Map<String, Long> deductMaterials(Map<String, Long> owned, Map<String, ? extends Number> cost) {
+        Map<String, Long> remaining = new LinkedHashMap<>(owned);
+        for (Map.Entry<String, ? extends Number> entry : cost.entrySet()) {
+            long need = entry.getValue().longValue();
+            long have = amountOf(remaining, entry.getKey());
+            if (have < need) {
+                throw new IllegalArgumentException("not enough materials: " + entry.getKey());
+            }
+            remaining.put(entry.getKey(), have - need);
+        }
+        return dropEmpty(remaining);
+    }
+
+    /** Copy without entries at 0 or below. */
+    public static Map<String, Long> dropEmpty(Map<String, Long> values) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        values.forEach((key, value) -> {
+            if (value != null && value > 0) {
+                result.put(key, value);
+            }
+        });
+        return Map.copyOf(result);
+    }
+
+    public long goldOf(Map<String, Long> materials) {
+        return amountOf(materials, GOLD_MATERIAL_ID);
+    }
+
+    public Map<String, Long> addGold(Map<String, Long> materials, long amount) {
         if (amount <= 0) {
             return Map.copyOf(materials);
         }
-        Map<String, Integer> updated = new LinkedHashMap<>(materials);
-        updated.merge(GOLD_MATERIAL_ID, amount, Integer::sum);
+        Map<String, Long> updated = new LinkedHashMap<>(materials);
+        updated.merge(GOLD_MATERIAL_ID, amount, Math::addExact);
         return Map.copyOf(updated);
     }
 
-    public Map<String, Integer> spendGold(Map<String, Integer> materials, int amount) {
+    public Map<String, Long> spendGold(Map<String, Long> materials, long amount) {
         if (amount <= 0) {
             return Map.copyOf(materials);
         }
-        int current = materials.getOrDefault(GOLD_MATERIAL_ID, 0);
+        long current = goldOf(materials);
         if (current < amount) {
             throw new IllegalArgumentException("not enough gold");
         }
-        Map<String, Integer> updated = new LinkedHashMap<>(materials);
-        int next = current - amount;
+        Map<String, Long> updated = new LinkedHashMap<>(materials);
+        long next = current - amount;
         if (next <= 0) {
             updated.remove(GOLD_MATERIAL_ID);
         } else {
@@ -188,7 +224,7 @@ public class PlayerSaveService {
             PlayerSaveData legacy = new PlayerSaveData(
                     entity.getUserId(),
                     entity.getCurrentWeaponId(),
-                    readMap(entity.getMaterialsJson()),
+                    readLongMap(entity.getMaterialsJson()),
                     readMap(entity.getSpecialItemsJson()),
                     readMap(entity.getWeaponInventoryJson()),
                     readList(entity.getLockedWeaponIdsJson()),
@@ -207,7 +243,7 @@ public class PlayerSaveService {
                 readWeapons(entity.getWeaponsJson()),
                 entity.getNextInstanceId(),
                 readList(entity.getUnlockedLineagesJson()),
-                readMap(entity.getMaterialsJson()),
+                readLongMap(entity.getMaterialsJson()),
                 readMap(entity.getSpecialItemsJson()),
                 readList(entity.getUnlockedWeaponShopJson()),
                 readList(entity.getDiscoveredWeaponIdsJson()),
@@ -282,6 +318,17 @@ public class PlayerSaveService {
         }
         try {
             return objectMapper.readValue(json, MAP_INTEGER_TYPE);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalArgumentException("failed to parse save data map", ex);
+        }
+    }
+
+    private Map<String, Long> readLongMap(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, MAP_LONG_TYPE);
         } catch (JsonProcessingException ex) {
             throw new IllegalArgumentException("failed to parse save data map", ex);
         }

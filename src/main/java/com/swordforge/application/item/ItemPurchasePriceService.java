@@ -19,7 +19,7 @@ public class ItemPurchasePriceService {
     private static final TypeReference<List<ItemPurchasePriceDefinition>> PRICE_LIST_TYPE = new TypeReference<>() {};
 
     private final ObjectMapper objectMapper;
-    private Map<String, Integer> priceByItemId = Map.of();
+    private Map<String, Long> priceByItemId = Map.of();
 
     public ItemPurchasePriceService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -29,7 +29,7 @@ public class ItemPurchasePriceService {
     void loadItemPrices() {
         try (InputStream inputStream = new ClassPathResource("data/item_purchase_prices.json").getInputStream()) {
             List<ItemPurchasePriceDefinition> definitions = objectMapper.readValue(inputStream, PRICE_LIST_TYPE);
-            LinkedHashMap<String, Integer> indexed = new LinkedHashMap<>();
+            LinkedHashMap<String, Long> indexed = new LinkedHashMap<>();
             for (ItemPurchasePriceDefinition definition : definitions) {
                 if (indexed.containsKey(definition.itemId())) {
                     throw new IllegalStateException("duplicate item purchase price id: " + definition.itemId());
@@ -43,12 +43,12 @@ public class ItemPurchasePriceService {
     }
 
     /** Gold price, or null when the item is not sold for gold. */
-    public Integer priceOrNull(String itemId) {
+    public Long priceOrNull(String itemId) {
         return priceByItemId.get(itemId);
     }
 
-    public int findPrice(String itemId) {
-        Integer price = priceByItemId.get(itemId);
+    public long findPrice(String itemId) {
+        Long price = priceByItemId.get(itemId);
         if (price == null) {
             throw new IllegalArgumentException("unknown item purchase price id: " + itemId);
         }

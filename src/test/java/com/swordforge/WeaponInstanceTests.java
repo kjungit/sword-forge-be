@@ -132,13 +132,13 @@ class WeaponInstanceTests {
         Assertions.assertFalse(result.remnantDismantled().isEmpty());
         PlayerSaveData after = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals(StorageCapacityService.BASE_CAPACITY, after.weapons().size());
-        Assertions.assertTrue(after.materials().getOrDefault("cracked_iron_piece", 0) > 0);
+        Assertions.assertTrue(after.materials().getOrDefault("cracked_iron_piece", 0L) > 0);
     }
 
     @Test
     void destroyedRareFallsBackToTheGradeFloor() {
         String userId = "instance-floor";
-        PlayerSaveData seeded = playerSaveService.upsert(legacySave(userId, "jade_rare_03", Map.of("gold", 1000, "blue_black_jade_fragment", 5),
+        PlayerSaveData seeded = playerSaveService.upsert(legacySave(userId, "jade_rare_03", Map.of("gold", 1_000_000, "blue_black_jade_fragment", 5),
                 Map.of("jade_normal_01", 1, "jade_rare_03", 1), List.of()));
         long destroyedId = seeded.equippedInstanceId();
         Assertions.assertTrue(seeded.discoveredWeaponIds().contains("jade_rare_03"));

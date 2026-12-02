@@ -24,7 +24,8 @@ public record PlayerSaveData(
         List<WeaponInstance> weapons,
         long nextInstanceId,
         List<String> unlockedLineages,
-        Map<String, Integer> materials,
+        // Owned materials including gold. Long because gold reaches the trillions (plan/08 골드 성장).
+        Map<String, Long> materials,
         Map<String, Integer> specialItems,
         List<String> unlockedWeaponShop,
         List<String> discoveredWeaponIds,
@@ -54,7 +55,7 @@ public record PlayerSaveData(
     public PlayerSaveData(
             String userId,
             String currentWeaponId,
-            Map<String, Integer> materials,
+            Map<String, ? extends Number> materials,
             Map<String, Integer> specialItems,
             Map<String, Integer> weaponInventory,
             List<String> lockedWeaponIds,
@@ -65,7 +66,7 @@ public record PlayerSaveData(
             Map<String, Integer> pityStacks,
             Instant updatedAt
     ) {
-        this(LegacyWeapons.expand(userId, currentWeaponId, weaponInventory, lockedWeaponIds, materials, specialItems,
+        this(LegacyWeapons.expand(userId, currentWeaponId, weaponInventory, lockedWeaponIds, longs(materials), specialItems,
                 unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, updatedAt));
     }
 
@@ -73,7 +74,7 @@ public record PlayerSaveData(
     public PlayerSaveData(
             String userId,
             String currentWeaponId,
-            Map<String, Integer> materials,
+            Map<String, ? extends Number> materials,
             Map<String, Integer> specialItems,
             Map<String, Integer> weaponInventory,
             List<String> ownedWeaponIds,
@@ -131,7 +132,21 @@ public record PlayerSaveData(
 
     // ---- copies ----
 
-    public PlayerSaveData withMaterials(Map<String, Integer> value) {
+    /** Copies any number map (e.g. a cost table in ints) into material amounts. */
+    public static Map<String, Long> longs(Map<String, ? extends Number> values) {
+        if (values == null) {
+            return Map.of();
+        }
+        Map<String, Long> out = new LinkedHashMap<>();
+        values.forEach((key, value) -> {
+            if (value != null) {
+                out.put(key, value.longValue());
+            }
+        });
+        return Map.copyOf(out);
+    }
+
+    public PlayerSaveData withMaterials(Map<String, Long> value) {
         return new PlayerSaveData(userId, equippedInstanceId, weapons, nextInstanceId, unlockedLineages, value,
                 specialItems, unlockedWeaponShop, discoveredWeaponIds, highestReachedWeaponId, pityStacks, Instant.now(), storage);
     }
@@ -185,7 +200,7 @@ public record PlayerSaveData(
                 String currentWeaponId,
                 Map<String, Integer> weaponInventory,
                 List<String> lockedWeaponIds,
-                Map<String, Integer> materials,
+                Map<String, Long> materials,
                 Map<String, Integer> specialItems,
                 List<String> unlockedWeaponShop,
                 List<String> discoveredWeaponIds,

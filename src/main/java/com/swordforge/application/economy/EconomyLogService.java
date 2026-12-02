@@ -31,8 +31,8 @@ public class EconomyLogService {
             String userId,
             String transactionType,
             String referenceId,
-            Map<String, Integer> deltas,
-            Map<String, Integer> balancesAfter,
+            Map<String, ? extends Number> deltas,
+            Map<String, Long> balancesAfter,
             Map<String, Object> details
     ) {
         logDeltas(userId, transactionType, referenceId, "material", deltas, balancesAfter, details);
@@ -47,7 +47,8 @@ public class EconomyLogService {
             Map<String, Integer> balancesAfter,
             Map<String, Object> details
     ) {
-        logDeltas(userId, transactionType, referenceId, "special_item", deltas, balancesAfter, details);
+        logDeltas(userId, transactionType, referenceId, "special_item", deltas,
+                com.swordforge.domain.save.PlayerSaveData.longs(balancesAfter), details);
     }
 
     public Page<EconomyTransactionLogEntity> findByUserId(
@@ -71,14 +72,14 @@ public class EconomyLogService {
             String transactionType,
             String referenceId,
             String resourceKind,
-            Map<String, Integer> deltas,
-            Map<String, Integer> balancesAfter,
+            Map<String, ? extends Number> deltas,
+            Map<String, Long> balancesAfter,
             Map<String, Object> details
     ) {
         String detailsJson = writeJson(details);
         Instant now = Instant.now();
-        for (Map.Entry<String, Integer> entry : deltas.entrySet()) {
-            int amount = entry.getValue();
+        for (Map.Entry<String, ? extends Number> entry : deltas.entrySet()) {
+            long amount = entry.getValue().longValue();
             if (amount == 0) {
                 continue;
             }
@@ -90,7 +91,7 @@ public class EconomyLogService {
                     resourceKind,
                     resourceId,
                     amount,
-                    balancesAfter.getOrDefault(resourceId, 0),
+                    balancesAfter.getOrDefault(resourceId, 0L),
                     detailsJson,
                     now
             ));

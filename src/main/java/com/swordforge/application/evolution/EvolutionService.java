@@ -66,7 +66,7 @@ public class EvolutionService {
             }
             for (Map.Entry<String, Integer> entry : requirement.requiredMaterials().entrySet()) {
                 checklist.add(new RequirementStatus("material", entry.getKey(), entry.getValue(),
-                        save.materials().getOrDefault(entry.getKey(), 0)));
+                        PlayerSaveService.amountOf(save.materials(), entry.getKey())));
             }
         }
         return new EvolutionPreview(
@@ -106,7 +106,7 @@ public class EvolutionService {
             if (save.equippedInstanceId() != equipped.instanceId()) {
                 throw new IllegalArgumentException("equipped weapon changed");
             }
-            Map<String, Integer> materials = deductMaterials(save.materials(), requirement.requiredMaterials());
+            Map<String, Long> materials = PlayerSaveService.deductMaterials(save.materials(), requirement.requiredMaterials());
             PlayerSaveData next = weaponStorageService.remove(save, consumed).withMaterials(materials);
             WeaponInstance evolved = equipped.withWeaponId(targetId).withForm(WeaponInstance.FORM_BASE).withStarter(false);
             next = weaponStorageService.replace(next, evolved).withEquipped(evolved.instanceId());
@@ -206,23 +206,6 @@ public class EvolutionService {
         return candidate.lineage().equals(base.lineage()) && candidate.grade() == base.grade() && candidate.stage() >= base.stage();
     }
 
-    private Map<String, Integer> deductMaterials(Map<String, Integer> currentMaterials, Map<String, Integer> cost) {
-        Map<String, Integer> updated = new LinkedHashMap<>(currentMaterials);
-        for (Map.Entry<String, Integer> entry : cost.entrySet()) {
-            int current = updated.getOrDefault(entry.getKey(), 0);
-            if (current < entry.getValue()) {
-                throw new IllegalArgumentException("not enough materials: " + entry.getKey());
-            }
-            int next = current - entry.getValue();
-            if (next <= 0) {
-                updated.remove(entry.getKey());
-            } else {
-                updated.put(entry.getKey(), next);
-            }
-        }
-        return Map.copyOf(updated);
-    }
-
     private Map<String, Integer> negate(Map<String, Integer> values) {
         Map<String, Integer> negated = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> entry : values.entrySet()) {
@@ -242,7 +225,7 @@ public class EvolutionService {
     ) {
     }
 
-    public record RequirementStatus(String kind, String id, int required, int owned) {
+    public record RequirementStatus(String kind, String id, long required, long owned) {
     }
 
     public record EvolutionResult(

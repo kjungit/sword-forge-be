@@ -11,7 +11,7 @@ public record RewardGrantLogResponse(
         String sourceId,
         String rewardKind,
         String rewardId,
-        int amount,
+        long amount,
         String detailsJson,
         Instant createdAt
 ) {

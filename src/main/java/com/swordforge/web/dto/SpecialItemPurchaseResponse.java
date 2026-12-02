@@ -8,9 +8,9 @@ public record SpecialItemPurchaseResponse(
         String userId,
         String itemId,
         int amount,
-        int unitGoldPrice,
-        int totalGoldCost,
-        int remainingGold,
+        long unitGoldPrice,
+        long totalGoldCost,
+        long remainingGold,
         Map<String, Integer> specialItems
 ) {
     public static SpecialItemPurchaseResponse from(SpecialItemService.PurchaseResult result) {
