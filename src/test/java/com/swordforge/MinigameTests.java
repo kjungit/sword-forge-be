@@ -213,6 +213,12 @@ class MinigameTests {
         Assertions.assertEquals(6, logs.size());   // gold + ticket per play
         Assertions.assertTrue(logs.stream().anyMatch(log -> log.getResourceId().equals("gold") && log.getAmount() == cost));
 
+        MinigameService.GameStatus parryStatus = minigameService.status(userId).stream()
+                .filter(s -> s.gameId().equals("parry")).findFirst().orElseThrow();
+        Assertions.assertEquals(0, parryStatus.rewardsLeft());
+        Assertions.assertEquals(100, parryStatus.bestScore());
+        Assertions.assertTrue(minigameService.status(userId).stream()
+                .filter(s -> !s.gameId().equals("parry")).allMatch(s -> s.rewardsLeft() == 3));
         Assertions.assertTrue(minigameService.start(userId, "parry").practice());
         MinigameService.FinishResult fourth = playParryPerfectly(userId);
         Assertions.assertTrue(fourth.practice());

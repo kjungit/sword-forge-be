@@ -124,6 +124,23 @@ public class MinigameService {
         );
     }
 
+    /** Today's rewards left and best score per game (for the 대장간 tab dot and the 수련 list). Read only. */
+    @Transactional(readOnly = true)
+    public List<GameStatus> status(String userId) {
+        LocalDate day = dayOf(clock.instant());
+        List<GameStatus> out = new ArrayList<>();
+        for (String gameId : catalog.gameIds()) {
+            var record = recordRepository.findById(MinigameRecordEntity.keyOf(userId, gameId));
+            int used = record.map(r -> r.rewardedOn(day)).orElse(0);
+            out.add(new GameStatus(gameId, Math.max(0, catalog.dailyRewards() - used), catalog.dailyRewards(),
+                    record.map(MinigameRecordEntity::getBestScore).orElse(0)));
+        }
+        return List.copyOf(out);
+    }
+
+    public record GameStatus(String gameId, int rewardsLeft, int dailyRewards, int bestScore) {
+    }
+
     // ------------------------------------------------------------ finish
 
     @Transactional
