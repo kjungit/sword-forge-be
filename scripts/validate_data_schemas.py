@@ -17,9 +17,30 @@ SCHEMAS = {
     "enhance_table.json": "enhance.schema.json",
     "failure_rewards.json": "failure_reward.schema.json",
     "weapon_purchase_costs.json": "weapon_purchase.schema.json",
+    "weapon_sale_prices.json": "weapon_sale.schema.json",
+    "enhance_costs.json": "enhance_cost.schema.json",
     "evolution_requirements.json": "evolution_requirement.schema.json",
     "special_items.json": "special_item.schema.json",
+    "item_purchase_prices.json": "item_purchase.schema.json",
+    "materials.json": "material.schema.json",
 }
+
+KNOWN_MATERIAL_IDS = {
+    "cracked_iron_piece",
+    "cold_ember_powder",
+    "blue_black_jade_fragment",
+    "grudge_iron_dust",
+    "cracked_soul_stone",
+    "abyss_trace",
+    "sealed_stardust",
+    "cataclysm_remnant",
+    "evolution_fixed_stone",
+    "black_jade_heart",
+    "gold",
+}
+
+GRADE_ORDER = {"normal": 0, "rare": 1, "epic": 2, "legendary": 3}
+MIN_SELL_PROFIT_MULTIPLIER = 2
 
 
 def load_json(path: Path) -> Any:
@@ -118,6 +139,22 @@ def is_datetime(value: str) -> bool:
         return False
 
 
+def calculate_invested_gold(
+    weapons: list[dict[str, Any]],
+    weapons_by_id: dict[str, dict[str, Any]],
+    enhance_cost_by_weapon_id: dict[str, int],
+) -> dict[str, int]:
+    invested_by_weapon_id: dict[str, int] = {}
+    cumulative_gold = 0
+    for weapon in sorted(weapons, key=lambda item: (GRADE_ORDER[item["grade"]], item["stage"])):
+        invested_by_weapon_id[weapon["id"]] = cumulative_gold
+        next_weapon_id = weapon.get("nextWeaponId")
+        next_weapon = weapons_by_id.get(next_weapon_id) if next_weapon_id is not None else None
+        if next_weapon is not None and next_weapon["grade"] == weapon["grade"]:
+            cumulative_gold += enhance_cost_by_weapon_id.get(weapon["id"], 0)
+    return invested_by_weapon_id
+
+
 def validate_schema_file(schema_filename: str, data_filename: str) -> list[str]:
     schema = load_json(SCHEMA_DIR / schema_filename)
     data = load_json(DATA_DIR / data_filename)
@@ -134,6 +171,7 @@ def cross_validate() -> list[str]:
     weapons = load_json(DATA_DIR / "weapons.json")
     weapon_ids = [item["id"] for item in weapons]
     weapon_id_set = set(weapon_ids)
+    weapons_by_id = {item["id"]: item for item in weapons}
 
     if len(weapon_ids) != len(weapon_id_set):
         errors.append("weapons.json: duplicate weapon ids detected")
@@ -141,9 +179,18 @@ def cross_validate() -> list[str]:
     for weapon in weapons:
         next_weapon_id = weapon.get("nextWeaponId")
         if next_weapon_id is not None and next_weapon_id not in weapon_id_set:
-            if weapon["id"] == "legendary_04" and next_weapon_id == "final_awakened_sword":
-                continue
             errors.append(f"weapons.json: unknown nextWeaponId {next_weapon_id} for {weapon['id']}")
+            continue
+        if next_weapon_id is not None:
+            next_weapon = weapons_by_id[next_weapon_id]
+            if next_weapon["grade"] != weapon["grade"]:
+                errors.append(
+                    f"weapons.json: grade-crossing nextWeaponId is not allowed: {weapon['id']} -> {next_weapon_id}"
+                )
+            if next_weapon["stage"] != weapon["stage"] + 1:
+                errors.append(
+                    f"weapons.json: nextWeaponId must advance exactly one stage: {weapon['id']} -> {next_weapon_id}"
+                )
 
     enhance_table = load_json(DATA_DIR / "enhance_table.json")
     enhance_ids = set()
@@ -158,35 +205,193 @@ def cross_validate() -> list[str]:
             errors.append(f"enhance_table.json: successRate + failRate must equal 1.0 for {weapon_id}")
 
     purchase_costs = load_json(DATA_DIR / "weapon_purchase_costs.json")
+    purchase_weapon_ids = set()
     for row in purchase_costs:
         weapon_id = row["weaponId"]
         if weapon_id not in weapon_id_set:
             errors.append(f"weapon_purchase_costs.json: unknown weaponId {weapon_id}")
+        if weapon_id in purchase_weapon_ids:
+            errors.append(f"weapon_purchase_costs.json: duplicate weaponId {weapon_id}")
+        purchase_weapon_ids.add(weapon_id)
+        for material_id in row["cost"]:
+            if material_id not in KNOWN_MATERIAL_IDS:
+                errors.append(f"weapon_purchase_costs.json: unknown materialId {material_id} for {weapon_id}")
+    if purchase_weapon_ids != weapon_id_set:
+        missing = sorted(weapon_id_set - purchase_weapon_ids)
+        extra = sorted(purchase_weapon_ids - weapon_id_set)
+        if missing:
+            errors.append(f"weapon_purchase_costs.json: missing weapon ids {missing}")
+        if extra:
+            errors.append(f"weapon_purchase_costs.json: extra weapon ids {extra}")
+
+    sale_prices = load_json(DATA_DIR / "weapon_sale_prices.json")
+    sale_weapon_ids = set()
+    for row in sale_prices:
+        weapon_id = row["weaponId"]
+        if weapon_id not in weapon_id_set:
+            errors.append(f"weapon_sale_prices.json: unknown weaponId {weapon_id}")
+        if weapon_id in sale_weapon_ids:
+            errors.append(f"weapon_sale_prices.json: duplicate weaponId {weapon_id}")
+        sale_weapon_ids.add(weapon_id)
+    if sale_weapon_ids != weapon_id_set:
+        missing = sorted(weapon_id_set - sale_weapon_ids)
+        extra = sorted(sale_weapon_ids - weapon_id_set)
+        if missing:
+            errors.append(f"weapon_sale_prices.json: missing weapon ids {missing}")
+        if extra:
+            errors.append(f"weapon_sale_prices.json: extra weapon ids {extra}")
+
+    enhance_costs = load_json(DATA_DIR / "enhance_costs.json")
+    enhance_cost_weapon_ids = set()
+    enhance_cost_by_weapon_id = {}
+    for row in enhance_costs:
+        weapon_id = row["weaponId"]
+        if weapon_id not in weapon_id_set:
+            errors.append(f"enhance_costs.json: unknown weaponId {weapon_id}")
+        if weapon_id in enhance_cost_weapon_ids:
+            errors.append(f"enhance_costs.json: duplicate weaponId {weapon_id}")
+        enhance_cost_weapon_ids.add(weapon_id)
+        enhance_cost_by_weapon_id[weapon_id] = row["goldCost"]
+    if enhance_cost_weapon_ids != weapon_id_set:
+        missing = sorted(weapon_id_set - enhance_cost_weapon_ids)
+        extra = sorted(enhance_cost_weapon_ids - weapon_id_set)
+        if missing:
+            errors.append(f"enhance_costs.json: missing weapon ids {missing}")
+        if extra:
+            errors.append(f"enhance_costs.json: extra weapon ids {extra}")
+
+    invested_gold_by_weapon_id = calculate_invested_gold(weapons, weapons_by_id, enhance_cost_by_weapon_id)
+    for row in sale_prices:
+        weapon_id = row["weaponId"]
+        invested_gold = invested_gold_by_weapon_id.get(weapon_id, 0)
+        minimum_sale_gold = invested_gold * MIN_SELL_PROFIT_MULTIPLIER
+        if row["goldPrice"] < minimum_sale_gold:
+            errors.append(
+                "weapon_sale_prices.json: "
+                f"{weapon_id} goldPrice {row['goldPrice']} must be >= investedGold {invested_gold} * "
+                f"{MIN_SELL_PROFIT_MULTIPLIER}"
+            )
+
+    errors.extend(validate_growth_curve(weapons_by_id, enhance_cost_by_weapon_id, sale_prices))
+
+    failure_rewards = load_json(DATA_DIR / "failure_rewards.json")
+    reward_group_ids = [row["groupId"] for row in failure_rewards]
+    if len(reward_group_ids) != len(set(reward_group_ids)):
+        errors.append("failure_rewards.json: duplicate group ids detected")
+    reward_group_id_set = set(reward_group_ids)
+    reward_materials_by_group = {}
+    for row in failure_rewards:
+        reward_materials_by_group[row["groupId"]] = {
+            reward["materialId"]
+            for reward in row["rewards"]
+            if reward["maxAmount"] > 0
+        }
+        for reward in row["rewards"]:
+            material_id = reward["materialId"]
+            if material_id not in KNOWN_MATERIAL_IDS:
+                errors.append(f"failure_rewards.json: unknown materialId {material_id} in {row['groupId']}")
+            if reward["minAmount"] > reward["maxAmount"]:
+                errors.append(f"failure_rewards.json: minAmount > maxAmount in {row['groupId']}:{material_id}")
+
+    for weapon in weapons:
+        if weapon["failureRewardGroup"] not in reward_group_id_set:
+            errors.append(f"weapons.json: unknown failureRewardGroup {weapon['failureRewardGroup']} for {weapon['id']}")
+
+    accessible_reward_materials_by_grade = {}
+    for weapon in weapons:
+        if weapon.get("nextWeaponId") is None:
+            continue
+        accessible_reward_materials_by_grade.setdefault(weapon["grade"], set()).update(
+            reward_materials_by_group.get(weapon["failureRewardGroup"], set())
+        )
 
     evolution_requirements = load_json(DATA_DIR / "evolution_requirements.json")
+    max_stage_by_grade = {}
+    for weapon in weapons:
+        max_stage_by_grade[weapon["grade"]] = max(max_stage_by_grade.get(weapon["grade"], 0), weapon["stage"])
     for row in evolution_requirements:
-        from_weapon_id = row["fromWeaponId"]
+        # Slot-keyed template: {lineage}/{gate} are filled in by EvolutionRequirementService.
+        from_weapon_id = row["fromSlotId"]
         if from_weapon_id not in weapon_id_set:
-            errors.append(f"evolution_requirements.json: unknown fromWeaponId {from_weapon_id}")
+            errors.append(f"evolution_requirements.json: unknown fromSlotId {from_weapon_id}")
+            continue
+        source_weapon = weapons_by_id[from_weapon_id]
+        if source_weapon["stage"] != max_stage_by_grade[source_weapon["grade"]]:
+            errors.append(f"evolution_requirements.json: fromWeaponId must be the max stage for its grade: {from_weapon_id}")
         to_grade = row["toGrade"]
         if to_grade not in {"rare", "epic", "legendary"}:
             errors.append(f"evolution_requirements.json: invalid toGrade {to_grade}")
+        elif GRADE_ORDER[to_grade] != GRADE_ORDER[source_weapon["grade"]] + 1:
+            errors.append(f"evolution_requirements.json: toGrade must be the next grade for {from_weapon_id}")
+        if source_weapon.get("nextWeaponId") is not None:
+            errors.append(f"evolution_requirements.json: evolution source must not also have nextWeaponId: {from_weapon_id}")
+        for material_id in row["requiredMaterials"]:
+            if material_id not in KNOWN_MATERIAL_IDS:
+                errors.append(f"evolution_requirements.json: unknown materialId {material_id} for {from_weapon_id}")
+            elif material_id not in accessible_reward_materials_by_grade.get(source_weapon["grade"], set()):
+                errors.append(
+                    "evolution_requirements.json: "
+                    f"required material {material_id} for {from_weapon_id} is not available before the grade cap"
+                )
+        for template_id in row["requiredWeapons"]:
+            if not (template_id.startswith("{lineage}_") or template_id.startswith("{gate}_")):
+                errors.append(f"evolution_requirements.json: required weapon must start with {{lineage}}_ or {{gate}}_: {template_id}")
+                continue
+            requirement_id = template_id.split("_", 1)[1]
+            if requirement_id.endswith("_or_higher"):
+                base_id = requirement_id[: -len("_or_higher")]
+                if base_id not in weapon_id_set:
+                    errors.append(f"evolution_requirements.json: unknown range weapon base {requirement_id}")
+            elif requirement_id not in weapon_id_set:
+                errors.append(f"evolution_requirements.json: unknown required weapon {requirement_id}")
+
+    errors.extend(validate_lineages(weapon_id_set))
+    errors.extend(validate_minigames())
+
+    materials = load_json(DATA_DIR / "materials.json")
+    material_ids = [row["id"] for row in materials]
+    if len(material_ids) != len(set(material_ids)):
+        errors.append("materials.json: duplicate material ids detected")
+    expected_materials = KNOWN_MATERIAL_IDS | {"gold"}
+    if set(material_ids) != expected_materials:
+        errors.append(f"materials.json: ids must match the known materials, missing {sorted(expected_materials - set(material_ids))}, "
+                      f"extra {sorted(set(material_ids) - expected_materials)}")
 
     special_items = load_json(DATA_DIR / "special_items.json")
     special_ids = [item["id"] for item in special_items]
+    special_id_set = set(special_ids)
     if len(special_ids) != len(set(special_ids)):
         errors.append("special_items.json: duplicate item ids detected")
+
+    item_prices = load_json(DATA_DIR / "item_purchase_prices.json")
+    item_price_ids = set()
+    for row in item_prices:
+        item_id = row["itemId"]
+        if item_id not in special_id_set:
+            errors.append(f"item_purchase_prices.json: unknown itemId {item_id}")
+        if item_id in item_price_ids:
+            errors.append(f"item_purchase_prices.json: duplicate itemId {item_id}")
+        item_price_ids.add(item_id)
+    if item_price_ids != special_id_set:
+        missing = sorted(special_id_set - item_price_ids)
+        extra = sorted(item_price_ids - special_id_set)
+        if missing:
+            errors.append(f"item_purchase_prices.json: missing item ids {missing}")
+        if extra:
+            errors.append(f"item_purchase_prices.json: extra item ids {extra}")
 
     default_save = {
         "userId": "sample-user",
         "currentWeaponId": "normal_01",
-        "materials": {},
+        "materials": {"gold": 100000},
         "specialItems": {},
         "weaponInventory": {"normal_01": 1},
+        "lockedWeaponIds": [],
         "ownedWeaponIds": ["normal_01"],
         "unlockedWeaponShop": ["normal_01"],
         "discoveredWeaponIds": ["normal_01"],
         "highestReachedWeaponId": "normal_01",
+        "pityStacks": {},
         "updatedAt": "2026-01-01T00:00:00Z",
     }
     save_schema = load_json(SCHEMA_DIR / "save_data.schema.json")
@@ -195,8 +400,94 @@ def cross_validate() -> list[str]:
     return errors
 
 
+MINIGAME_IDS = ["slash", "parry", "throw", "stack"]
+MINIGAME_REWARD_TYPES = {
+    "gold_x_enhance_cost", "protection_ticket_current", "refine_scroll_current",
+    "material_region", "material_region_upper",
+}
+
+
+def validate_minigames() -> list:
+    """data/minigames.json (copied from art/Assets/Resources/Data): the four games, grades high to low, known
+    reward types the server pays (MinigameService.grant), and the same file as the art copy Unity reads."""
+    errors = []
+    data = load_json(DATA_DIR / "minigames.json")
+    ids = [game["id"] for game in data.get("games", [])]
+    if ids != MINIGAME_IDS:
+        errors.append(f"minigames.json: games must be {MINIGAME_IDS}, got {ids}")
+    mins = [grade["min"] for grade in data.get("grades", [])]
+    if [g["grade"] for g in data.get("grades", [])] != ["S", "A", "B", "C", "F"] or mins != sorted(mins, reverse=True):
+        errors.append("minigames.json: grades must be S, A, B, C, F with falling minimum scores")
+    for game in data.get("games", []):
+        if game.get("minPlaySeconds", 0) <= 0:
+            errors.append(f"minigames.json: {game['id']} needs minPlaySeconds > 0")
+        for grade, rewards in game.get("rewards", {}).items():
+            for reward in rewards:
+                if reward.get("type") not in MINIGAME_REWARD_TYPES:
+                    errors.append(f"minigames.json: {game['id']} {grade} has unknown reward type {reward.get('type')}")
+                if not 0 < reward.get("chance", 1) <= 1:
+                    errors.append(f"minigames.json: {game['id']} {grade} chance must be in (0, 1]")
+    art_copy = ROOT / ".docs/unity-transition/art/Assets/Resources/Data/minigames.json"
+    if art_copy.exists() and load_json(art_copy) != data:
+        errors.append("minigames.json: server copy differs from art/Assets/Resources/Data/minigames.json")
+    return errors
+
+
+LONG_MAX = 2**63 - 1
+
+
+def validate_growth_curve(weapons_by_id: dict, enhance_cost_by_weapon_id: dict, sale_prices: list) -> list:
+    """plan/08 골드 성장 곡선: attack power rises along every sword chain, enhance gold rises within a
+    grade, and every gold value fits the server's 64-bit long."""
+    errors = []
+    for weapon_id, weapon in weapons_by_id.items():
+        next_id = weapon.get("nextWeaponId")
+        if next_id and next_id in weapons_by_id:
+            if weapons_by_id[next_id]["attackPower"] <= weapon["attackPower"]:
+                errors.append(f"weapons.json: attackPower must rise from {weapon_id} to {next_id}")
+            same_grade = weapons_by_id[next_id]["grade"] == weapon["grade"]
+            if same_grade and enhance_cost_by_weapon_id.get(next_id, 0) <= enhance_cost_by_weapon_id.get(weapon_id, 0):
+                errors.append(f"enhance_costs.json: goldCost must rise from {weapon_id} to {next_id}")
+    values = [("weapons.json attackPower", w["attackPower"]) for w in weapons_by_id.values()]
+    values += [("enhance_costs.json goldCost", v) for v in enhance_cost_by_weapon_id.values()]
+    values += [("weapon_sale_prices.json goldPrice", row["goldPrice"]) for row in sale_prices]
+    for label, value in values:
+        if value > LONG_MAX:
+            errors.append(f"{label}: {value} does not fit a 64-bit long")
+    return errors
+
+
+def validate_lineages(slot_ids: set) -> list:
+    """data/lineages.json: jade, ember, thunder, each naming all 27 slots; gate lineages form one cycle."""
+    errors = []
+    lineages = load_json(DATA_DIR / "lineages.json")
+    ids = [lineage["id"] for lineage in lineages]
+    if sorted(ids) != ["ember", "jade", "thunder"]:
+        errors.append(f"lineages.json: expected jade, ember, thunder, got {ids}")
+    gates = {}
+    for lineage in lineages:
+        lid = lineage["id"]
+        swords = lineage.get("swords", {})
+        missing = sorted(slot_ids - set(swords))
+        extra = sorted(set(swords) - slot_ids)
+        if missing:
+            errors.append(f"lineages.json: {lid} has no name for slots {missing}")
+        if extra:
+            errors.append(f"lineages.json: {lid} names unknown slots {extra}")
+        for slot, name in swords.items():
+            for field in ("nameKo", "nameEn", "description"):
+                if not str(name.get(field, "")).strip():
+                    errors.append(f"lineages.json: {lid}.{slot} missing {field}")
+        gates[lid] = lineage.get("gateLineage")
+        if lid != "jade" and not lineage.get("unlockItemId"):
+            errors.append(f"lineages.json: {lid} needs an unlockItemId")
+    if set(gates.values()) != set(gates.keys()) or any(gate == lid for lid, gate in gates.items()):
+        errors.append(f"lineages.json: gateLineage must cycle through the other lineages: {gates}")
+    return errors
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate Sword Growth JSON schemas and cross-file references.")
+    parser = argparse.ArgumentParser(description="Validate Sword Forge JSON schemas and cross-file references.")
     parser.parse_args()
 
     errors: list[str] = []
