@@ -30,6 +30,16 @@ DEFAULT_STARTING_GOLD = 100_000
 STRIKES_PER_SECOND = 1
 
 
+# Idle region materials (plan/04 사냥터, 2026-12-08): each hunting region drops its main material over time.
+# Main material per region (plan/03 얻는 곳). evolution_fixed_stone and black_jade_heart are not dropped: they come
+# from failures, bosses, or making a sword at the exchange and dismantling it.
+REGION_MATERIAL = {
+    "cracked_iron_piece": 1, "cold_ember_powder": 2, "blue_black_jade_fragment": 3, "grudge_iron_dust": 4,
+    "cracked_soul_stone": 5, "abyss_trace": 6, "sealed_stardust": 7, "cataclysm_remnant": 8,
+}
+MATERIAL_SECONDS = 30   # one region material per this many seconds of idle (server IdleIncomeService, draft)
+
+
 def gold_per_strike(attack_power: int, region: int) -> int:
     """Mirror of IdleIncomeService.goldPerStrike: attack x (10 + region - 1) / 10, rounded down."""
     return attack_power * (10 + region - 1) // 10
@@ -335,6 +345,106 @@ def evolve_weapon(
     return target_weapon.id, updated_inventory, updated_materials
 
 
+class Clock:
+    """Idle time spent waiting for gold or materials in one run."""
+
+    def __init__(self) -> None:
+        self.seconds = 0
+
+
+def wait_for_material(material_id: str, amount: int, materials: Counter, attack_power: int, clock: Clock,
+                      material_sources: Counter) -> bool:
+    """Wait in the region that drops this material until `amount` are owned; gold keeps coming meanwhile."""
+    short = amount - materials.get(material_id, 0)
+    if short <= 0:
+        return True
+    region = REGION_MATERIAL.get(material_id)
+    if region is None:
+        return False
+    seconds = short * MATERIAL_SECONDS
+    clock.seconds += seconds
+    materials[material_id] += short
+    material_sources[material_id] += short
+    gold = seconds * gold_per_strike(attack_power, region)
+    materials["gold"] += gold
+    material_sources["gold"] += gold
+    return True
+
+
+def make_and_dismantle_for(material_id: str, amount: int, materials: Counter, unlocked: List[str],
+                           purchase_costs: Dict[str, Dict[str, int]], weapons_by_id: Dict[str, Weapon],
+                           reward_table: Dict[str, List[Tuple[str, int, int]]], attack_power: int, clock: Clock,
+                           material_sources: Counter, material_sinks: Counter) -> int:
+    """For materials no region drops (evolution_fixed_stone, black_jade_heart): make the cheapest unlocked sword
+    whose dismantle reward includes it, then dismantle it (max failure reward). Returns swords made."""
+    made = 0
+    while materials.get(material_id, 0) < amount and made < 40:
+        options = []
+        for weapon_id in unlocked:
+            group = reward_table[weapons_by_id[weapon_id].failure_reward_group]
+            gives = max((mx for mid, _mn, mx in group if mid == material_id), default=0)
+            cost = purchase_costs.get(weapon_id)
+            if gives > 0 and cost and all(m in REGION_MATERIAL for m in cost):
+                options.append((sum(cost.values()) / gives, weapon_id, cost, group))
+        if not options:
+            break
+        _, weapon_id, cost, group = min(options)
+        for mid, need in cost.items():
+            wait_for_material(mid, need, materials, attack_power, clock, material_sources)
+        spent = spend(materials, cost)
+        materials.clear()
+        materials.update(spent)
+        material_sinks.update(cost)
+        for mid, _mn, mx in group:
+            if mx > 0:
+                materials[mid] += mx
+                material_sources[mid] += mx
+        made += 1
+    return made
+
+
+def buy_evolution_weapons(
+    current_weapon_id: str,
+    inventory: Counter,
+    materials: Counter,
+    requirement: dict,
+    unlocked: List[str],
+    purchase_costs: Dict[str, Dict[str, int]],
+    weapons_by_id: Dict[str, Weapon],
+    material_sinks: Counter,
+    clock: "Clock" = None,
+    attack_power: int = 0,
+    material_sources: Counter = None,
+) -> int:
+    """At the grade cap, make the missing evolution swords at the exchange (since 2026-12-08 an enhancement
+    leaves no previous stage, so the exchange is where material swords come from). Only swords made before
+    (unlocked) can be made. Returns how many were made."""
+    bought = 0
+    for requirement_id, amount in requirement["requiredWeapons"].items():
+        base_id = requirement_id[: -len("_or_higher")] if requirement_id.endswith("_or_higher") else requirement_id
+        if base_id not in unlocked:
+            continue
+        while True:
+            trial = Counter(inventory)
+            try:
+                consume_weapon_requirement(trial, {requirement_id: amount}, current_weapon_id, weapons_by_id)
+                break
+            except ValueError:
+                pass
+            cost = purchase_costs.get(base_id, {})
+            if not can_afford(materials, cost):
+                if clock is None or not all(wait_for_material(m, n, materials, attack_power, clock, material_sources)
+                                            for m, n in cost.items()):
+                    break
+            spent = spend(materials, cost)
+            materials.clear()
+            materials.update(spent)
+            material_sinks.update(cost)
+            inventory[base_id] += 1
+            bought += 1
+    return bought
+
+
 def pick_affordable_weapon(
     unlocked: List[str],
     weapons_by_id: Dict[str, Weapon],
@@ -423,7 +533,8 @@ def simulate_once(
     # A new save starts with the server's starting gold; later segments start from 0 and live on idle gold.
     initial_gold = DEFAULT_STARTING_GOLD if start_weapon_id == "normal_01" else 0
     materials = Counter({"gold": initial_gold})
-    idle_seconds = 0
+    clock = Clock()
+    exchanges = 0
     pity_stacks = Counter()
     material_sources = Counter()
     material_sources["gold"] += initial_gold
@@ -452,6 +563,19 @@ def simulate_once(
             continue
 
         weapon = weapons_by_id[current_weapon_id]
+        if weapon.next_weapon_id is None and current_weapon_id in evolution_requirements:
+            requirement = evolution_requirements[current_weapon_id]
+            made = buy_evolution_weapons(current_weapon_id, weapon_inventory, materials, requirement, unlocked,
+                                         purchase_costs, weapons_by_id, material_sinks, clock, weapon.attack_power,
+                                         material_sources)
+            exchanges += made
+            for material_id, need in requirement["requiredMaterials"].items():
+                if not wait_for_material(material_id, need, materials, weapon.attack_power, clock, material_sources):
+                    exchanges += make_and_dismantle_for(material_id, need, materials, unlocked, purchase_costs,
+                                                        weapons_by_id, reward_table, weapon.attack_power, clock,
+                                                        material_sources, material_sinks)
+            if can_evolve(current_weapon_id, weapon_inventory, materials, evolution_requirements, weapons_by_id):
+                continue
         if weapon.next_weapon_id is None:
             owned_progressable_weapon_id = choose_best_owned_progressable_weapon(weapon_inventory, weapons_by_id)
             if owned_progressable_weapon_id is not None:
@@ -488,7 +612,7 @@ def simulate_once(
             if per_second <= 0:
                 break
             seconds = -(-shortfall // per_second)
-            idle_seconds += seconds
+            clock.seconds += seconds
             earned = seconds * per_second
             materials["gold"] += earned
             material_sources["gold"] += earned
@@ -497,6 +621,8 @@ def simulate_once(
             if materials.get(material_id, 0) < amount:
                 dismantle_for_material(material_id, amount, current_weapon_id, weapon_inventory, materials,
                                        weapons_by_id, reward_table, material_sources)
+        for material_id, amount in material_cost.items():
+            wait_for_material(material_id, amount, materials, weapon.attack_power, clock, material_sources)
         if not can_afford(materials, material_cost):
             break
 
@@ -510,6 +636,9 @@ def simulate_once(
             next_weapon_id = weapon.next_weapon_id
             if next_weapon_id is None:
                 break
+            # the sword itself advances; no previous stage is left (2026-12-08). The starter (normal_01) stays.
+            if current_weapon_id != "normal_01":
+                remove_exact(weapon_inventory, current_weapon_id, 1)
             weapon_inventory[next_weapon_id] += 1
             current_weapon_id = next_weapon_id
             if next_weapon_id not in unlocked:
@@ -552,7 +681,8 @@ def simulate_once(
         "cap_resets": cap_resets,
         "reached": current_weapon_id == target_weapon_id,
         "initial_gold": initial_gold,
-        "idle_seconds": idle_seconds,
+        "idle_seconds": clock.seconds,
+        "exchanges": exchanges,
         "region": region,
         "material_sources": dict(material_sources),
         "material_sinks": dict(material_sinks),
@@ -636,6 +766,7 @@ def segment_summary(rows: List[dict]) -> List[str]:
         destructions = [row["destructions"] for row in segment_rows]
         repurchases = [row["repurchases"] for row in segment_rows]
         cap_resets = [row["cap_resets"] for row in segment_rows]
+        exchanges = [row["exchanges"] for row in segment_rows]
         idle_hours = [row["idle_seconds"] / 3600 for row in segment_rows]
         lines.extend([
             f"### {key[0]} -> {key[1]}",
@@ -649,6 +780,7 @@ def segment_summary(rows: List[dict]) -> List[str]:
             f"- mean destructions: {statistics.mean(destructions):.2f}",
             f"- mean repurchases: {statistics.mean(repurchases):.2f}",
             f"- mean cap resets: {statistics.mean(cap_resets):.2f}",
+            f"- mean exchange swords: {statistics.mean(exchanges):.2f}",
             f"- mean idle hours (gold wait, region {segment_rows[0]['region']}): {statistics.mean(idle_hours):.2f}",
             f"- p90 idle hours: {percentile(idle_hours, 0.90):.2f}",
             "",
@@ -657,11 +789,15 @@ def segment_summary(rows: List[dict]) -> List[str]:
 
 
 def main() -> None:
+    global MATERIAL_SECONDS
     parser = argparse.ArgumentParser(description="Sword Forge balance simulator")
     parser.add_argument("--runs", type=int, default=10000)
     parser.add_argument("--max-attempts", type=int, default=5000)
+    parser.add_argument("--material-seconds", type=int, default=30,
+                        help="idle seconds per region material")
     parser.add_argument("--region", type=int, default=1, help="seal stone region for idle gold (bonus +10%% per region from 2)")
     args = parser.parse_args()
+    MATERIAL_SECONDS = args.material_seconds
 
     weapons = load_weapons()
     enhance_table = load_enhance_table()
@@ -717,6 +853,7 @@ def main() -> None:
                     "reached",
                     "initial_gold",
                     "idle_seconds",
+                    "exchanges",
                     "region",
                     "material_sources",
                     "material_sinks",

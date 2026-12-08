@@ -18,6 +18,11 @@ public class IdleIncomeStateEntity {
     @Column(name = "last_claimed_at", nullable = false)
     private Instant lastClaimedAt;
 
+    /** Idle seconds toward the next region material (carried between claims). */
+    @Column(name = "material_progress_seconds", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long materialProgressSeconds;
+
     protected IdleIncomeStateEntity() {
     }
 
@@ -32,6 +37,14 @@ public class IdleIncomeStateEntity {
 
     public Instant getLastClaimedAt() {
         return lastClaimedAt;
+    }
+
+    public long getMaterialProgressSeconds() {
+        return materialProgressSeconds;
+    }
+
+    public void setMaterialProgressSeconds(long materialProgressSeconds) {
+        this.materialProgressSeconds = materialProgressSeconds;
     }
 
     public void setLastClaimedAt(Instant lastClaimedAt) {

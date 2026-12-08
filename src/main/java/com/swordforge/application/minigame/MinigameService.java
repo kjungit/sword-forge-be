@@ -57,10 +57,6 @@ public class MinigameService {
     /** plan/04 raid bosses in region order; the weekly boss rotates through them until the raid server exists. */
     static final List<String> RAID_BOSSES = List.of(
             "stonehead", "hwamuk", "seolhui", "jukgeom", "haeryeon", "cheolbu", "seonghon", "mumyeong");
-    /** plan/03 main material of each hunting region (index = region − 1). */
-    static final List<String> REGION_MATERIALS = List.of(
-            "cracked_iron_piece", "cold_ember_powder", "blue_black_jade_fragment", "grudge_iron_dust",
-            "cracked_soul_stone", "abyss_trace", "sealed_stardust", "cataclysm_remnant");
 
     private final MinigameCatalog catalog;
     private final MinigameSessionRepository sessionRepository;
@@ -249,8 +245,7 @@ public class MinigameService {
                     grants.add(new Grant("material", PlayerSaveService.GOLD_MATERIAL_ID, gold));
                 }
                 case "material_region", "material_region_upper" -> {
-                    int index = Math.min(REGION_MATERIALS.size(), region + (spec.type().endsWith("_upper") ? 1 : 0)) - 1;
-                    String id = REGION_MATERIALS.get(index);
+                    String id = com.swordforge.domain.idle.RegionMaterials.of(region + (spec.type().endsWith("_upper") ? 1 : 0));
                     long amount = Math.round(spec.amount());
                     materials.merge(id, amount, Long::sum);
                     grants.add(new Grant("material", id, amount));

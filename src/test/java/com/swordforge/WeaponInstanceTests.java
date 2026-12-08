@@ -91,7 +91,7 @@ class WeaponInstanceTests {
     }
 
     @Test
-    void enhanceSuccessKeepsTheInstanceAndLeavesARemnant() throws Exception {
+    void enhancingTheStarterKeepsAFreshStarter() throws Exception {
         String userId = "instance-success";
         PlayerSaveData before = playerSaveService.getOrCreate(userId);
         long starterId = before.equippedInstanceId();
@@ -102,13 +102,13 @@ class WeaponInstanceTests {
         Assertions.assertEquals(starterId, result.weapon().instanceId());
         Assertions.assertEquals("jade_normal_02", result.weapon().weaponId());
         Assertions.assertFalse(result.weapon().starter());
-        Assertions.assertNotNull(result.remnant());
-        Assertions.assertEquals("jade_normal_01", result.remnant().weaponId());
-        Assertions.assertTrue(result.remnant().starter(), "the starter flag stays on normal_01");
 
+        // the lineage keeps one protected starter: a fresh normal_01 appears in storage
         PlayerSaveData after = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals(2, after.weapons().size());
         Assertions.assertEquals(starterId, after.equippedInstanceId());
+        WeaponInstance starter = after.weapons().stream().filter(WeaponInstance::starter).findFirst().orElseThrow();
+        Assertions.assertEquals("jade_normal_01", starter.weaponId());
         Assertions.assertEquals(1, after.weapons().stream().filter(WeaponInstance::starter).count());
 
         // HTTP: enhance by instance id
@@ -120,7 +120,28 @@ class WeaponInstanceTests {
     }
 
     @Test
-    void fullStorageDismantlesTheRemnant() {
+    void enhanceSuccessLeavesNoPreviousStage() {
+        String userId = "instance-no-remnant";
+        playerSaveService.upsert(legacySave(userId, "jade_normal_04", Map.of("gold", 100_000, "cracked_iron_piece", 10),
+                Map.of("jade_normal_01", 1, "jade_normal_04", 1), List.of()));
+        long equippedId = playerSaveService.getOrCreate(userId).equippedInstanceId();
+
+        EnhanceService.EnhanceResult first = enhanceService.attempt(userId, "jade_normal_04", false, 0.0);
+        EnhanceService.EnhanceResult second = enhanceService.attempt(userId, "jade_normal_05", false, 0.0);
+
+        Assertions.assertEquals(EnhanceOutcome.SUCCESS, first.outcome());
+        Assertions.assertEquals(EnhanceOutcome.SUCCESS, second.outcome());
+        PlayerSaveData after = playerSaveService.getOrCreate(userId);
+        // only the starter and the sword that was enhanced (same instance, now normal_06)
+        Assertions.assertEquals(2, after.weapons().size());
+        Assertions.assertEquals(equippedId, after.equippedInstanceId());
+        Assertions.assertEquals("jade_normal_06", after.currentWeaponId());
+        Assertions.assertFalse(after.weaponInventory().containsKey("jade_normal_04"));
+        Assertions.assertFalse(after.weaponInventory().containsKey("jade_normal_05"));
+    }
+
+    @Test
+    void enhancingWithAFullStorageAddsNothing() {
         String userId = "instance-full";
         playerSaveService.upsert(legacySave(userId, "jade_normal_02", Map.of("gold", 1000),
                 Map.of("jade_normal_01", 1, "jade_normal_02", StorageCapacityService.BASE_CAPACITY - 1), List.of()));
@@ -128,11 +149,9 @@ class WeaponInstanceTests {
         EnhanceService.EnhanceResult result = enhanceService.attempt(userId, "jade_normal_02", false, 0.0);
 
         Assertions.assertEquals(EnhanceOutcome.SUCCESS, result.outcome());
-        Assertions.assertNull(result.remnant());
-        Assertions.assertFalse(result.remnantDismantled().isEmpty());
         PlayerSaveData after = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals(StorageCapacityService.BASE_CAPACITY, after.weapons().size());
-        Assertions.assertTrue(after.materials().getOrDefault("cracked_iron_piece", 0L) > 0);
+        Assertions.assertEquals("jade_normal_03", after.currentWeaponId());
     }
 
     @Test

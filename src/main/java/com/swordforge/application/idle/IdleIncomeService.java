@@ -5,6 +5,7 @@ import com.swordforge.application.save.PlayerSaveService;
 import com.swordforge.application.weapon.WeaponCatalogService;
 import com.swordforge.domain.idle.IdleIncomeStateEntity;
 import com.swordforge.domain.idle.IdleIncomeStateRepository;
+import com.swordforge.domain.idle.RegionMaterials;
 import com.swordforge.domain.save.PlayerSaveData;
 import com.swordforge.domain.weapon.WeaponDefinition;
 import org.springframework.stereotype.Service;
@@ -15,8 +16,10 @@ import java.time.Instant;
 import java.util.Map;
 
 /**
- * Idle gold from the sword striking the seal stone (plan/08 골드 성장 곡선, plan/04).
+ * Idle income from the sword striking the seal stone (plan/08 골드 성장 곡선, plan/04 사냥터).
  * One strike per second; gold per strike = attack power × region bonus (+10% per region from region 2).
+ * The region also drops its main material: one per {@link #MATERIAL_SECONDS} seconds, the remainder carried to
+ * the next claim (2026-12-08: an enhancement no longer leaves the previous sword, so materials come from here).
  * Time is server time, capped per claim.
  */
 @Service
@@ -27,6 +30,8 @@ public class IdleIncomeService {
     private static final int REGION_BONUS_BASE_TENTHS = 10;
     /** Until the hunting grounds (서버 작업 5단계) store a region per player, everyone strikes in region 1. */
     public static final int DEFAULT_REGION = 1;
+    /** Idle seconds per region material (draft, simulate_balance.py --material-seconds). */
+    public static final long MATERIAL_SECONDS = 30;
 
     private final IdleIncomeStateRepository idleIncomeStateRepository;
     private final PlayerSaveService playerSaveService;
@@ -71,15 +76,22 @@ public class IdleIncomeService {
         long strikes = Math.min(MAX_CLAIM_SECONDS, elapsedSeconds(state.getLastClaimedAt(), now));
         long damage = strikes <= 0 ? 0L : Math.multiplyExact(weapon.attackPower(), strikes);
         long goldGained = goldFor(weapon.attackPower(), region, strikes);
+        String materialId = RegionMaterials.of(region);
+        long progress = state.getMaterialProgressSeconds() + strikes;
+        long materialGained = progress / MATERIAL_SECONDS;
+        state.setMaterialProgressSeconds(progress % MATERIAL_SECONDS);
 
         PlayerSaveData updatedSave = currentSave;
-        if (goldGained > 0) {
-            updatedSave = playerSaveService.mutate(userId, save -> save.withMaterials(playerSaveService.addGold(save.materials(), goldGained)));
+        if (goldGained > 0 || materialGained > 0) {
+            Map<String, Long> gained = new java.util.LinkedHashMap<>();
+            if (goldGained > 0) gained.put(PlayerSaveService.GOLD_MATERIAL_ID, goldGained);
+            if (materialGained > 0) gained.put(materialId, materialGained);
+            updatedSave = playerSaveService.mutate(userId, save -> save.withMaterials(playerSaveService.mergeMaterials(save.materials(), gained)));
             economyLogService.logMaterialDeltas(
                     userId,
                     "idle_gold_claim",
                     weapon.id(),
-                    Map.of(PlayerSaveService.GOLD_MATERIAL_ID, goldGained),
+                    gained,
                     updatedSave.materials(),
                     Map.of(
                             "weaponId", weapon.id(),
@@ -102,6 +114,9 @@ public class IdleIncomeService {
                 damage,
                 goldGained,
                 playerSaveService.goldOf(updatedSave.materials()),
+                materialId,
+                materialGained,
+                PlayerSaveService.amountOf(updatedSave.materials(), materialId),
                 now
         );
     }
@@ -123,6 +138,10 @@ public class IdleIncomeService {
             long damage,
             long goldGained,
             long totalGold,
+            // The region's material: gained this claim and owned after it.
+            String materialId,
+            long materialGained,
+            long totalMaterial,
             Instant lastClaimedAt
     ) {
     }

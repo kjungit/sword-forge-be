@@ -28,8 +28,8 @@ import java.util.Set;
 @Service
 public class WeaponStorageService {
 
-    // Capacity is per player (StorageCapacityService). A full storage dismantles the remnant an enhancement
-    // would leave instead of blocking the enhancement.
+    // Capacity is per player (StorageCapacityService). A full storage blocks exchange purchases; enhancement
+    // never adds a sword (except a fresh starter when the starter itself is enhanced).
 
     private final WeaponCatalogService weaponCatalogService;
 

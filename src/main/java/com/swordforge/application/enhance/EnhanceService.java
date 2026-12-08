@@ -243,8 +243,6 @@ public class EnhanceService {
         Map<String, Integer> failureRewards = outcome == EnhanceOutcome.SUCCESS
                 ? Map.of()
                 : failureRewardService.generateRewards(weapon.failureRewardGroup());
-        final Map<String, Integer> remnantDismantled = new LinkedHashMap<>();
-        final long[] remnantId = {0L};
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
             WeaponInstance equipped = save.equipped()
                     .orElseThrow(() -> new IllegalArgumentException("no equipped weapon"));
@@ -263,20 +261,16 @@ public class EnhanceService {
             base = base.withMaterials(materials).withSpecialItems(updatedSpecialItems);
 
             if (outcome == EnhanceOutcome.SUCCESS) {
-                // The equipped instance becomes the next sword (id and options kept); the previous stage
-                // stays in storage as a new instance, or is dismantled when storage is full.
+                // The equipped instance becomes the next sword (id and options kept). The previous stage is
+                // not kept (2026-12-08 decision). Only the lineage's starter stays: enhancing it leaves a fresh
+                // protected starter in storage (one starter per lineage).
                 WeaponInstance advanced = equipped.withWeaponId(nextWeaponId)
                         .withForm(WeaponInstance.FORM_BASE)
                         .withStarter(false);
                 PlayerSaveData next = weaponStorageService.replace(base, advanced);
-                if (equipped.starter() || !weaponStorageService.isFull(next)) {
-                    WeaponStorageService.Added added = weaponStorageService.add(next, enhancedWeaponId, "enhance_remnant");
-                    WeaponInstance remnant = added.instance().withForm(equipped.form()).withStarter(equipped.starter());
-                    next = weaponStorageService.replace(added.save(), remnant);
-                    remnantId[0] = remnant.instanceId();
-                } else {
-                    remnantDismantled.putAll(failureRewardService.maxRewards(weapon.failureRewardGroup()));
-                    next = next.withMaterials(playerSaveService.mergeMaterials(next.materials(), remnantDismantled));
+                if (equipped.starter()) {
+                    WeaponStorageService.Added added = weaponStorageService.add(next, enhancedWeaponId, "starter");
+                    next = weaponStorageService.replace(added.save(), added.instance().withStarter(true));
                 }
                 return next.withEquipped(advanced.instanceId()).withProgress(
                         playerSaveService.appendUnique(next.unlockedWeaponShop(), nextWeaponId),
@@ -373,9 +367,7 @@ public class EnhanceService {
                 pityBonus,
                 support.supportInstanceIds(),
                 support.bonus(),
-                updated.equipped().orElse(null),
-                remnantId[0] == 0 ? null : updated.find(remnantId[0]).orElse(null),
-                Map.copyOf(remnantDismantled)
+                updated.equipped().orElse(null)
         );
     }
 
@@ -621,9 +613,8 @@ public class EnhanceService {
             double pityBonus,
             List<Long> supportInstanceIds,
             double supportBonus,
-            WeaponInstance weapon,
-            WeaponInstance remnant,
-            Map<String, Integer> remnantDismantled
+            // The equipped sword after the attempt.
+            WeaponInstance weapon
     ) {
     }
 

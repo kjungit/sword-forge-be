@@ -30,9 +30,7 @@ public record EnhanceAttemptResponse(
         double pityBonus,
         java.util.List<Long> supportInstanceIds,
         double supportBonus,
-        com.swordforge.domain.weapon.WeaponInstance weapon,
-        com.swordforge.domain.weapon.WeaponInstance remnant,
-        Map<String, Integer> remnantDismantled
+        com.swordforge.domain.weapon.WeaponInstance weapon
 ) {
     public static EnhanceAttemptResponse from(EnhanceService.EnhanceResult result) {
         EnhanceOutcome outcome = result.outcome();
@@ -61,9 +59,7 @@ public record EnhanceAttemptResponse(
                 result.pityBonus(),
                 result.supportInstanceIds(),
                 result.supportBonus(),
-                result.weapon(),
-                result.remnant(),
-                result.remnantDismantled()
+                result.weapon()
         );
     }
 }

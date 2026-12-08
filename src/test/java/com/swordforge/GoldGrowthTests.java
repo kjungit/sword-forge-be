@@ -74,6 +74,31 @@ class GoldGrowthTests {
     }
 
     @Test
+    void idleClaimDropsTheRegionMaterialAndCarriesTheRemainder() {
+        String userId = "gold-idle-material";
+        save(userId, "jade_normal_04", Map.of("gold", 0L), Map.of("jade_normal_01", 1, "jade_normal_04", 1));
+        idleIncomeStateRepository.save(new IdleIncomeStateEntity(userId, Instant.now().minusSeconds(45)));
+
+        IdleIncomeService.IdleClaimResult first = idleIncomeService.claim(userId);
+        // region 1 drops cracked iron pieces, one per 30 s: 45 s → 1, 15 s carried
+        Assertions.assertEquals("cracked_iron_piece", first.materialId());
+        Assertions.assertEquals(1, first.materialGained());
+        Assertions.assertEquals(1, first.totalMaterial());
+
+        var state = idleIncomeStateRepository.findById(userId).orElseThrow();
+        long carried = state.getMaterialProgressSeconds();
+        Assertions.assertTrue(carried >= 15 && carried <= 16, "carried " + carried);
+        state.setLastClaimedAt(Instant.now().minusSeconds(20));
+        idleIncomeStateRepository.save(state);
+
+        IdleIncomeService.IdleClaimResult second = idleIncomeService.claim(userId);
+        // 15 carried + 20 → 1 more, 5 carried
+        Assertions.assertEquals(1, second.materialGained());
+        Assertions.assertEquals(2, second.totalMaterial());
+        Assertions.assertEquals(2L, playerSaveService.getOrCreate(userId).materials().get("cracked_iron_piece"));
+    }
+
+    @Test
     void legendaryGoldPastTheIntRangeIsChargedSavedAndLogged() {
         String userId = "gold-legendary";
         long start = 3_000_000_000_000L;   // 3조
