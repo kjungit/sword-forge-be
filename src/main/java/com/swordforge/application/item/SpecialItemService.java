@@ -20,14 +20,20 @@ public class SpecialItemService {
     private final ItemPurchasePriceService itemPurchasePriceService;
     private final RewardLogService rewardLogService;
     private final EconomyLogService economyLogService;
+    private final com.swordforge.domain.economy.EconomyTransactionLogRepository economyTransactionLogRepository;
+    private final java.time.Clock clock;
 
     public SpecialItemService(
             PlayerSaveService playerSaveService,
             SpecialItemCatalogService specialItemCatalogService,
             ItemPurchasePriceService itemPurchasePriceService,
             RewardLogService rewardLogService,
-            EconomyLogService economyLogService
+            EconomyLogService economyLogService,
+            com.swordforge.domain.economy.EconomyTransactionLogRepository economyTransactionLogRepository,
+            java.time.Clock clock
     ) {
+        this.economyTransactionLogRepository = economyTransactionLogRepository;
+        this.clock = clock;
         this.playerSaveService = playerSaveService;
         this.specialItemCatalogService = specialItemCatalogService;
         this.itemPurchasePriceService = itemPurchasePriceService;
@@ -82,8 +88,17 @@ public class SpecialItemService {
             throw new IllegalArgumentException("purchase amount must be positive");
         }
         specialItemCatalogService.findById(itemId);
-        long unitGoldPrice = itemPurchasePriceService.findPrice(itemId);
+        PlayerSaveData current = playerSaveService.getOrCreate(userId);
+        long unitGoldPrice = itemPurchasePriceService.findPrice(itemId, current.currentWeaponId());
         long totalGoldCost = Math.multiplyExact(unitGoldPrice, (long) amount);
+        var definition = itemPurchasePriceService.definitionOrNull(itemId);
+        if (definition.dailyLimit() != null) {
+            long bought = boughtToday(userId, itemId);
+            if (bought + amount > definition.dailyLimit()) {
+                throw new IllegalArgumentException("daily purchase limit reached: " + itemId
+                        + " (" + bought + "/" + definition.dailyLimit() + ")");
+            }
+        }
         PlayerSaveData updatedSave = playerSaveService.mutate(userId, save -> {
             Map<String, Long> updatedMaterials = playerSaveService.spendGold(save.materials(), totalGoldCost);
             Map<String, Integer> updatedItems = addCount(save.specialItems(), itemId, amount);
@@ -137,6 +152,12 @@ public class SpecialItemService {
             updated.put(itemId, next);
         }
         return Map.copyOf(updated);
+    }
+
+    /** How many of this item the player bought since today's 05:00 KST. */
+    public long boughtToday(String userId, String itemId) {
+        return economyTransactionLogRepository.sumItemPurchasesSince(userId, itemId,
+                com.swordforge.common.time.GameDay.start(clock.instant()));
     }
 
     public record PurchaseResult(

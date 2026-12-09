@@ -66,7 +66,7 @@ class GameFlowIntegrationTests {
     void specialItemCatalogReturnsAllItems() throws Exception {
         mockMvc.perform(get("/api/v1/items"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(6));
+                .andExpect(jsonPath("$.data.length()").value(19));   // 6 tickets and boosts + 13 new items (plan/03)
     }
 
     @Test
@@ -421,8 +421,9 @@ class GameFlowIntegrationTests {
                                 .content(body)
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.totalGoldCost").value(80))
-                .andExpect(jsonPath("$.data.remainingGold").value(20))
+                // +5% boost = equipped sword's enhance cost (normal_01: 100) x 0.5, two of them
+                .andExpect(jsonPath("$.data.totalGoldCost").value(100))
+                .andExpect(jsonPath("$.data.remainingGold").value(0))
                 .andExpect(jsonPath("$.data.specialItems.enhance_rate_boost_5").value(2));
     }
 
@@ -765,8 +766,8 @@ class GameFlowIntegrationTests {
                         .param("resourceId", "gold"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].amount").value(-40))
-                .andExpect(jsonPath("$.data.content[0].balanceAfter").value(260));
+                .andExpect(jsonPath("$.data.content[0].amount").value(-50))
+                .andExpect(jsonPath("$.data.content[0].balanceAfter").value(250));
     }
 
     @Test

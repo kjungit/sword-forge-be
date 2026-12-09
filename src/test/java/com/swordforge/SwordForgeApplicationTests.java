@@ -53,6 +53,10 @@ class SwordForgeApplicationTests {
         Assertions.assertEquals(50_000, enhanceCostService.findCost("jade_normal_10"));
         // legendary gold is past the int range
         Assertions.assertEquals(1_000_000_000_000L, enhanceCostService.findCost("jade_legendary_04"));
-        Assertions.assertEquals(40, itemPurchasePriceService.findPrice("enhance_rate_boost_5"));
+        // 2026-12-09 draft: grade-bound items are fixed, the boosts follow the equipped sword's enhance cost
+        Assertions.assertEquals(1_500, itemPurchasePriceService.findPrice("basic_protection_ticket", null));
+        Assertions.assertEquals(50, itemPurchasePriceService.findPrice("enhance_rate_boost_5", "jade_normal_01"));        // 100 x 0.5
+        Assertions.assertEquals(1_920_000, itemPurchasePriceService.findPrice("enhance_rate_boost_10", "jade_rare_06"));  // 1,600,000 x 1.2
+        Assertions.assertThrows(IllegalArgumentException.class, () -> itemPurchasePriceService.findPrice("awakening_scroll", "jade_normal_01"));
     }
 }

@@ -372,13 +372,17 @@ def cross_validate() -> list[str]:
         if item_id in item_price_ids:
             errors.append(f"item_purchase_prices.json: duplicate itemId {item_id}")
         item_price_ids.add(item_id)
-    if item_price_ids != special_id_set:
-        missing = sorted(special_id_set - item_price_ids)
-        extra = sorted(item_price_ids - special_id_set)
-        if missing:
-            errors.append(f"item_purchase_prices.json: missing item ids {missing}")
-        if extra:
-            errors.append(f"item_purchase_prices.json: extra item ids {extra}")
+    # Not every item is sold for gold (2026-12-08: the 13 new items have no price until shop prices are set).
+    extra = sorted(item_price_ids - special_id_set)
+    if extra:
+        errors.append(f"item_purchase_prices.json: extra item ids {extra}")
+    lineages = load_json(DATA_DIR / "lineages.json")
+    for lineage in lineages:
+        unlock = lineage.get("unlockItemId")
+        if unlock and unlock not in special_id_set:
+            errors.append(f"lineages.json: {lineage['id']} unlock item {unlock} is not in special_items.json")
+        if unlock and next((i for i in special_items if i["id"] == unlock), {}).get("effect") != "lineage_unlock":
+            errors.append(f"special_items.json: {unlock} must have effect lineage_unlock")
 
     default_save = {
         "userId": "sample-user",

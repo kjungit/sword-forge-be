@@ -23,4 +23,16 @@ public interface EconomyTransactionLogRepository extends JpaRepository<EconomyTr
             @Param("resourceId") String resourceId,
             Pageable pageable
     );
+
+    /** Sum of one item bought since a time (daily purchase limits). */
+    @Query("""
+            select coalesce(sum(log.amount), 0) from EconomyTransactionLogEntity log
+            where log.userId = :userId and log.transactionType = 'item_purchase'
+              and log.resourceId = :itemId and log.createdAt >= :since
+            """)
+    long sumItemPurchasesSince(
+            @Param("userId") String userId,
+            @Param("itemId") String itemId,
+            @Param("since") java.time.Instant since
+    );
 }

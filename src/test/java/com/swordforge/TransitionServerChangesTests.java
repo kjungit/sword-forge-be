@@ -53,12 +53,19 @@ class TransitionServerChangesTests {
 
     @Test
     void itemCatalogCarriesTheShopGoldPrice() throws Exception {
+        // 2026-12-09 draft: grade-bound tickets are fixed, boosts follow the equipped sword's enhance cost
         mockMvc.perform(get("/api/v1/items/basic_protection_ticket"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.goldPrice").value(25));
+                .andExpect(jsonPath("$.data.goldPrice").value(1500))
+                .andExpect(jsonPath("$.data.dailyLimit").value(10));
         mockMvc.perform(get("/api/v1/items"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[?(@.id == 'enhance_rate_boost_10')].goldPrice").value(90));
+                .andExpect(jsonPath("$.data[?(@.id == 'enhance_rate_boost_10')].enhanceCostMultiplier").value(1.2));
+        playerSaveService.getOrCreate("item-price-user");
+        mockMvc.perform(get("/api/v1/items").param("userId", "item-price-user"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == 'enhance_rate_boost_10')].goldPrice").value(120))
+                .andExpect(jsonPath("$.data[?(@.id == 'enhance_rate_boost_10')].boughtToday").value(0));
     }
 
     @Test
