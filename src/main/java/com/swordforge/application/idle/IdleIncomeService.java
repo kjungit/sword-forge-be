@@ -37,17 +37,30 @@ public class IdleIncomeService {
     private final PlayerSaveService playerSaveService;
     private final WeaponCatalogService weaponCatalogService;
     private final EconomyLogService economyLogService;
+    private final com.swordforge.application.option.OptionCatalogService optionCatalogService;
 
     public IdleIncomeService(
             IdleIncomeStateRepository idleIncomeStateRepository,
             PlayerSaveService playerSaveService,
             WeaponCatalogService weaponCatalogService,
-            EconomyLogService economyLogService
+            EconomyLogService economyLogService,
+            com.swordforge.application.option.OptionCatalogService optionCatalogService
     ) {
+        this.optionCatalogService = optionCatalogService;
         this.idleIncomeStateRepository = idleIncomeStateRepository;
         this.playerSaveService = playerSaveService;
         this.weaponCatalogService = weaponCatalogService;
         this.economyLogService = economyLogService;
+    }
+
+    /**
+     * Idle gold with the equipped sword's options: 예기 raises attack power, 재물운 raises the gold
+     * (each rounded down). Material drop (수확) and the combat options wait for hunting grounds and raids.
+     */
+    public static long goldWithOptions(long attackPower, int region, long strikes, double attackPercent, double goldPercent) {
+        long attack = (long) Math.floor(attackPower * (100.0 + attackPercent) / 100.0);
+        long gold = goldFor(attack, region, strikes);
+        return (long) Math.floor(gold * (100.0 + goldPercent) / 100.0);
     }
 
     /** Gold for one strike: attack power × region bonus (region 1 ×1.0, each later region +10%), rounded down. */
@@ -74,8 +87,12 @@ public class IdleIncomeService {
 
         int region = DEFAULT_REGION;
         long strikes = Math.min(MAX_CLAIM_SECONDS, elapsedSeconds(state.getLastClaimedAt(), now));
-        long damage = strikes <= 0 ? 0L : Math.multiplyExact(weapon.attackPower(), strikes);
-        long goldGained = goldFor(weapon.attackPower(), region, strikes);
+        var sword = currentSave.require(currentSave.equippedInstanceId());
+        double attackPercent = optionCatalogService.total(weapon.id(), sword.options(), "attack_percent");
+        double goldPercent = optionCatalogService.total(weapon.id(), sword.options(), "idle_gold_percent");
+        long attack = (long) Math.floor(weapon.attackPower() * (100.0 + attackPercent) / 100.0);
+        long damage = strikes <= 0 ? 0L : Math.multiplyExact(attack, strikes);
+        long goldGained = goldWithOptions(weapon.attackPower(), region, strikes, attackPercent, goldPercent);
         String materialId = RegionMaterials.of(region);
         long progress = state.getMaterialProgressSeconds() + strikes;
         long materialGained = progress / MATERIAL_SECONDS;
@@ -98,7 +115,9 @@ public class IdleIncomeService {
                             "attackPower", weapon.attackPower(),
                             "region", region,
                             "strikes", strikes,
-                            "damage", damage
+                            "damage", damage,
+                            "attackPercent", attackPercent,
+                            "goldPercent", goldPercent
                     )
             );
         }
@@ -117,7 +136,9 @@ public class IdleIncomeService {
                 materialId,
                 materialGained,
                 PlayerSaveService.amountOf(updatedSave.materials(), materialId),
-                now
+                now,
+                attackPercent,
+                goldPercent
         );
     }
 
@@ -142,7 +163,10 @@ public class IdleIncomeService {
             String materialId,
             long materialGained,
             long totalMaterial,
-            Instant lastClaimedAt
+            Instant lastClaimedAt,
+            // The equipped sword's 예기 (attack %) and 재물운 (idle gold %) options.
+            double attackPercent,
+            double goldPercent
     ) {
     }
 }

@@ -1,0 +1,258 @@
+{
+  "_comment": "plan/03 검 옵션 7종 + 옵션 강화 규칙 (2026-12-09 draft). value = (min + roll*(max-min)) * (1 + levelStep*level), one decimal.",
+  "lineCounts": {
+    "normal": {
+      "min": 1,
+      "max": 1
+    },
+    "rare": {
+      "min": 1,
+      "max": 2
+    },
+    "epic": {
+      "min": 2,
+      "max": 2
+    },
+    "legendary": {
+      "min": 3,
+      "max": 3
+    }
+  },
+  "rareSecondLineChance": 0.5,
+  "affinityWeight": 2,
+  "maxLevel": 10,
+  "levelStep": 0.1,
+  "refine": {
+    "successRates": [
+      0.9,
+      0.9,
+      0.9,
+      0.7,
+      0.7,
+      0.7,
+      0.5,
+      0.5,
+      0.5,
+      0.3
+    ],
+    "dropOnFailFromLevel": 7,
+    "materialAmounts": [
+      2,
+      2,
+      3,
+      3,
+      4,
+      5,
+      6,
+      8,
+      10,
+      12
+    ],
+    "byGrade": {
+      "normal": {
+        "scrollId": "refine_scroll_normal",
+        "materialId": "cracked_iron_piece"
+      },
+      "rare": {
+        "scrollId": "refine_scroll_rare",
+        "materialId": "blue_black_jade_fragment"
+      },
+      "epic": {
+        "scrollId": "refine_scroll_epic",
+        "materialId": "cracked_soul_stone"
+      },
+      "legendary": {
+        "scrollId": "refine_scroll_legendary",
+        "materialId": "sealed_stardust"
+      }
+    }
+  },
+  "options": [
+    {
+      "id": "keen",
+      "nameKo": "예기",
+      "effect": "attack_percent",
+      "unit": "%",
+      "affinity": [
+        "ember"
+      ],
+      "ranges": {
+        "normal": [
+          2,
+          4
+        ],
+        "rare": [
+          3,
+          6
+        ],
+        "epic": [
+          5,
+          9
+        ],
+        "legendary": [
+          8,
+          14
+        ]
+      }
+    },
+    {
+      "id": "insight",
+      "nameKo": "간파",
+      "effect": "crit_chance_points",
+      "unit": "%p",
+      "affinity": [
+        "thunder"
+      ],
+      "ranges": {
+        "normal": [
+          1,
+          2
+        ],
+        "rare": [
+          2,
+          3
+        ],
+        "epic": [
+          3,
+          5
+        ],
+        "legendary": [
+          4,
+          7
+        ]
+      }
+    },
+    {
+      "id": "lethal",
+      "nameKo": "필살",
+      "effect": "crit_damage_percent",
+      "unit": "%",
+      "affinity": [
+        "ember",
+        "jade"
+      ],
+      "ranges": {
+        "normal": [
+          5,
+          10
+        ],
+        "rare": [
+          8,
+          15
+        ],
+        "epic": [
+          12,
+          22
+        ],
+        "legendary": [
+          20,
+          35
+        ]
+      }
+    },
+    {
+      "id": "sealbreak",
+      "nameKo": "파봉",
+      "effect": "boss_damage_percent",
+      "unit": "%",
+      "affinity": [
+        "jade"
+      ],
+      "ranges": {
+        "normal": [
+          3,
+          6
+        ],
+        "rare": [
+          5,
+          9
+        ],
+        "epic": [
+          8,
+          14
+        ],
+        "legendary": [
+          12,
+          20
+        ]
+      }
+    },
+    {
+      "id": "fortune",
+      "nameKo": "재물운",
+      "effect": "idle_gold_percent",
+      "unit": "%",
+      "affinity": [
+        "thunder"
+      ],
+      "ranges": {
+        "normal": [
+          3,
+          6
+        ],
+        "rare": [
+          5,
+          9
+        ],
+        "epic": [
+          8,
+          14
+        ],
+        "legendary": [
+          12,
+          20
+        ]
+      }
+    },
+    {
+      "id": "harvest",
+      "nameKo": "수확",
+      "effect": "material_drop_percent",
+      "unit": "%",
+      "affinity": [],
+      "ranges": {
+        "normal": [
+          3,
+          6
+        ],
+        "rare": [
+          5,
+          9
+        ],
+        "epic": [
+          8,
+          14
+        ],
+        "legendary": [
+          12,
+          20
+        ]
+      }
+    },
+    {
+      "id": "resonance",
+      "nameKo": "공명",
+      "effect": "weakness_damage_percent",
+      "unit": "%",
+      "affinity": [],
+      "ranges": {
+        "normal": [
+          5,
+          10
+        ],
+        "rare": [
+          8,
+          15
+        ],
+        "epic": [
+          12,
+          22
+        ],
+        "legendary": [
+          20,
+          35
+        ]
+      }
+    }
+  ]
+}

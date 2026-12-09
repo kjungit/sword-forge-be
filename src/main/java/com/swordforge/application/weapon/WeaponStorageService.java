@@ -22,7 +22,8 @@ import java.util.Set;
  * <ul>
  *   <li>each unlocked lineage has exactly one starter ({@code {lineage}_normal_01}),</li>
  *   <li>the equipped instance exists,</li>
- *   <li>stored ids carry a lineage.</li>
+ *   <li>stored ids carry a lineage,</li>
+ *   <li>every sword has at least its grade's starting option lines, with values for its current grade.</li>
  * </ul>
  */
 @Service
@@ -32,9 +33,12 @@ public class WeaponStorageService {
     // never adds a sword (except a fresh starter when the starter itself is enhanced).
 
     private final WeaponCatalogService weaponCatalogService;
+    private final com.swordforge.application.option.OptionCatalogService optionCatalogService;
 
-    public WeaponStorageService(WeaponCatalogService weaponCatalogService) {
+    public WeaponStorageService(WeaponCatalogService weaponCatalogService,
+                                com.swordforge.application.option.OptionCatalogService optionCatalogService) {
         this.weaponCatalogService = weaponCatalogService;
+        this.optionCatalogService = optionCatalogService;
     }
 
     public PlayerSaveData normalize(PlayerSaveData save) {
@@ -92,6 +96,13 @@ public class WeaponStorageService {
             if (weapon.starter() && !lineages.contains(WeaponIds.lineageOf(weapon.weaponId()))) {
                 weapons.set(i, weapon.withStarter(false));
             }
+        }
+        // Options (plan/03): fill up to the grade's starting lines (acquire, evolution, migration) and refresh
+        // each line's value for the sword's current grade.
+        for (int i = 0; i < weapons.size(); i++) {
+            WeaponInstance weapon = weapons.get(i);
+            var lines = optionCatalogService.fill(save.userId(), weapon.instanceId(), weapon.weaponId(), weapon.options());
+            weapons.set(i, weapon.withOptions(optionCatalogService.value(weapon.weaponId(), lines)));
         }
 
         long equipped = save.equippedInstanceId();

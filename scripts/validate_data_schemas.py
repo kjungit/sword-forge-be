@@ -23,6 +23,7 @@ SCHEMAS = {
     "special_items.json": "special_item.schema.json",
     "item_purchase_prices.json": "item_purchase.schema.json",
     "materials.json": "material.schema.json",
+    "sword_options.json": "sword_options.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -346,6 +347,7 @@ def cross_validate() -> list[str]:
                 errors.append(f"evolution_requirements.json: unknown required weapon {requirement_id}")
 
     errors.extend(validate_lineages(weapon_id_set))
+    errors.extend(validate_sword_options())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -487,6 +489,47 @@ def validate_lineages(slot_ids: set) -> list:
             errors.append(f"lineages.json: {lid} needs an unlockItemId")
     if set(gates.values()) != set(gates.keys()) or any(gate == lid for lid, gate in gates.items()):
         errors.append(f"lineages.json: gateLineage must cycle through the other lineages: {gates}")
+    return errors
+
+
+def validate_sword_options() -> list:
+    """data/sword_options.json: ranges grow with grade, line counts fit the option count, refine tables line up."""
+    errors = []
+    data = load_json(DATA_DIR / "sword_options.json")
+    grades = ["normal", "rare", "epic", "legendary"]
+    options = data["options"]
+    ids = [o["id"] for o in options]
+    if len(ids) != len(set(ids)):
+        errors.append(f"sword_options.json: duplicate option ids {ids}")
+    lineages = {l["id"] for l in load_json(DATA_DIR / "lineages.json")}
+    for o in options:
+        for lineage in o["affinity"]:
+            if lineage not in lineages:
+                errors.append(f"sword_options.json: {o['id']} affinity names unknown lineage {lineage}")
+        previous = None
+        for g in grades:
+            lo, hi = o["ranges"][g]
+            if lo > hi:
+                errors.append(f"sword_options.json: {o['id']}.{g} min {lo} > max {hi}")
+            if previous and (lo < previous[0] or hi < previous[1]):
+                errors.append(f"sword_options.json: {o['id']}.{g} range {lo}~{hi} is below the grade before")
+            previous = (lo, hi)
+    for g in grades:
+        c = data["lineCounts"][g]
+        if c["min"] > c["max"] or c["max"] > len(options):
+            errors.append(f"sword_options.json: lineCounts.{g} {c} does not fit {len(options)} options")
+    refine = data["refine"]
+    if len(refine["successRates"]) != data["maxLevel"] or len(refine["materialAmounts"]) != data["maxLevel"]:
+        errors.append("sword_options.json: refine.successRates and materialAmounts need one entry per level")
+    items = {i["id"]: i for i in load_json(DATA_DIR / "special_items.json")}
+    materials = {m["id"] for m in load_json(DATA_DIR / "materials.json")}
+    for g in grades:
+        cost = refine["byGrade"][g]
+        item = items.get(cost["scrollId"])
+        if not item or item.get("effect") != "option_refine" or item.get("scope") != g:
+            errors.append(f"sword_options.json: refine.byGrade.{g}.scrollId must be an option_refine item for {g}")
+        if cost["materialId"] not in materials:
+            errors.append(f"sword_options.json: refine.byGrade.{g}.materialId {cost['materialId']} is not a material")
     return errors
 
 
