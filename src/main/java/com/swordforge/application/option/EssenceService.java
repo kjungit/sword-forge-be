@@ -124,7 +124,7 @@ public class EssenceService {
             for (Map<String, Object> l : sword.options()) {
                 lines.add(new LinkedHashMap<>(l));
             }
-            int max = optionCatalogService.maxLines(gradeOf(sword.weaponId()));
+            int max = optionCatalogService.maxLines(gradeOf(sword.weaponId()), sword.form());
             Integer replace = null;
             if (lines.size() >= max) {
                 if (line == null || line < 0 || line >= lines.size()) {

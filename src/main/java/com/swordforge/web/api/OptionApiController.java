@@ -110,12 +110,12 @@ public class OptionApiController {
             Map<String, Object> nextLevel = Map.of(OptionCatalogService.LEVEL, level + 1,
                     OptionCatalogService.ROLL, OptionCatalogService.rollOf(line), OptionCatalogService.ID, definition.id());
             lines.add(new Line(definition.id(), definition.nameKo(), definition.effect(), definition.unit(),
-                    optionCatalogService.valueOf(line, grade), level, OptionCatalogService.lockedOf(line),
-                    next == null ? null : optionCatalogService.valueOf(nextLevel, grade), next));
+                    optionCatalogService.valueOf(line, grade, sword.form()), level, OptionCatalogService.lockedOf(line),
+                    next == null ? null : optionCatalogService.valueOf(nextLevel, grade, sword.form()), next));
         }
         long locked = lines.stream().filter(Line::locked).count();
         return new SwordOptions(sword.instanceId(), sword.weaponId(), lines,
-                optionCatalogService.maxLines(grade), locked + 1 < lines.size());
+                optionCatalogService.maxLines(grade, sword.form()), locked + 1 < lines.size());
     }
 
     public record SwordOptions(long instanceId, String weaponId, List<Line> lines, int maxLines, boolean canLockMore) {

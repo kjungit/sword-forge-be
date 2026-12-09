@@ -24,6 +24,8 @@ SCHEMAS = {
     "item_purchase_prices.json": "item_purchase.schema.json",
     "materials.json": "material.schema.json",
     "sword_options.json": "sword_options.schema.json",
+    "forms.json": "forms.schema.json",
+    "codex.json": "codex.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -348,6 +350,8 @@ def cross_validate() -> list[str]:
 
     errors.extend(validate_lineages(weapon_id_set))
     errors.extend(validate_sword_options())
+    errors.extend(validate_forms())
+    errors.extend(validate_codex())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -536,6 +540,40 @@ def validate_sword_options() -> list:
         item = items.get(essence[key])
         if not item or item.get("effect") != effect:
             errors.append(f"sword_options.json: essence.{key} must be an {effect} item")
+    return errors
+
+
+def validate_forms() -> list:
+    """data/forms.json: plan/02 형태 — normal base/refined, rare + grand, epic/legendary + relic; chances sum to 1."""
+    errors = []
+    data = load_json(DATA_DIR / "forms.json")
+    ids = [f["id"] for f in data["forms"]]
+    if ids != ["base", "refined", "grand", "relic"]:
+        errors.append(f"forms.json: forms must be base, refined, grand, relic in order, got {ids}")
+    expected = {"normal": ["base", "refined"], "rare": ["base", "refined", "grand"],
+                "epic": ["base", "refined", "grand", "relic"], "legendary": ["base", "refined", "grand", "relic"]}
+    for grade, forms in expected.items():
+        chances = data["chances"][grade]
+        if sorted(chances) != sorted(forms):
+            errors.append(f"forms.json: chances.{grade} must cover {forms}, got {sorted(chances)}")
+        if abs(sum(chances.values()) - 1.0) > 1e-9:
+            errors.append(f"forms.json: chances.{grade} sum to {sum(chances.values())}, not 1")
+    return errors
+
+
+def validate_codex() -> list:
+    """data/codex.json: reward items exist, milestones rise."""
+    errors = []
+    data = load_json(DATA_DIR / "codex.json")
+    items = {i["id"] for i in load_json(DATA_DIR / "special_items.json")}
+    rewards = [r["items"] for r in data["entryRewards"].values()] + [m["items"] for m in data["lineageMilestones"]]
+    for reward in rewards:
+        for item in reward:
+            if item not in items:
+                errors.append(f"codex.json: unknown reward item {item}")
+    percents = [m["percent"] for m in data["lineageMilestones"]]
+    if percents != sorted(set(percents)):
+        errors.append(f"codex.json: milestone percents must rise: {percents}")
     return errors
 
 

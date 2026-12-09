@@ -39,6 +39,9 @@ public class IdleIncomeService {
     private final EconomyLogService economyLogService;
     private final com.swordforge.application.option.OptionCatalogService optionCatalogService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.codex.CodexService codexService;
+
     public IdleIncomeService(
             IdleIncomeStateRepository idleIncomeStateRepository,
             PlayerSaveService playerSaveService,
@@ -88,8 +91,10 @@ public class IdleIncomeService {
         int region = DEFAULT_REGION;
         long strikes = Math.min(MAX_CLAIM_SECONDS, elapsedSeconds(state.getLastClaimedAt(), now));
         var sword = currentSave.require(currentSave.equippedInstanceId());
-        double attackPercent = optionCatalogService.total(weapon.id(), sword.options(), "attack_percent");
-        double goldPercent = optionCatalogService.total(weapon.id(), sword.options(), "idle_gold_percent");
+        double attackPercent = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "attack_percent");
+        // 재물운 options plus the codex's permanent idle gold bonus (full lineages)
+        double goldPercent = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "idle_gold_percent")
+                + codexService.bonuses(userId).idleGoldPercent();
         long attack = (long) Math.floor(weapon.attackPower() * (100.0 + attackPercent) / 100.0);
         long damage = strikes <= 0 ? 0L : Math.multiplyExact(attack, strikes);
         long goldGained = goldWithOptions(weapon.attackPower(), region, strikes, attackPercent, goldPercent);

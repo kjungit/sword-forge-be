@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "forms.schema.json",
+  "title": "FormCatalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "forms",
+    "chances",
+    "pity"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "forms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "nameKo",
+          "optionRangeBonus",
+          "extraOptionLines",
+          "raidAttackPercent",
+          "destroyReduction",
+          "dismantleMultiplier"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "base",
+              "refined",
+              "grand",
+              "relic"
+            ]
+          },
+          "nameKo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "optionRangeBonus": {
+            "type": "number",
+            "minimum": 0
+          },
+          "extraOptionLines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "raidAttackPercent": {
+            "type": "number",
+            "minimum": 0
+          },
+          "destroyReduction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "dismantleMultiplier": {
+            "type": "number",
+            "minimum": 1
+          }
+        }
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "chances": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "normal",
+        "rare",
+        "epic",
+        "legendary"
+      ],
+      "properties": {
+        "normal": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "rare": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "epic": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "legendary": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "pity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grandMisses",
+        "relicMisses"
+      ],
+      "properties": {
+        "grandMisses": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "relicMisses": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

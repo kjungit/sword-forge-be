@@ -32,6 +32,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class EnhanceService {
 
     private final com.swordforge.application.option.EssenceService essenceService;
+    private final com.swordforge.application.form.FormService formService;
 
     private static final double PITY_STACK_RATE_BONUS = 0.02;
     private static final double MAX_PITY_RATE_BONUS = 0.20;
@@ -62,9 +63,11 @@ public class EnhanceService {
             EnhanceSupportService enhanceSupportService,
             WeaponStorageService weaponStorageService,
             ObjectMapper objectMapper,
-            com.swordforge.application.option.EssenceService essenceService
+            com.swordforge.application.option.EssenceService essenceService,
+            com.swordforge.application.form.FormService formService
     ) {
         this.essenceService = essenceService;
+        this.formService = formService;
         this.weaponCatalogService = weaponCatalogService;
         this.enhanceTableService = enhanceTableService;
         this.playerSaveService = playerSaveService;
@@ -135,6 +138,8 @@ public class EnhanceService {
                 ? "requires_evolution_or_no_next"
                 : (effectiveProtection ? "protected_fail" : "fail_destroyed");
         double failChance = enhancementAvailable ? Math.max(0.0, 1.0 - adjustedSuccessRate) : 0.0;
+        double formDestroyReduction = save == null ? 0.0
+                : formService.form(save.equipped().map(WeaponInstance::form).orElse(WeaponInstance.FORM_BASE)).destroyReduction();
         List<RateComponent> rateBreakdown = enhancementAvailable
                 ? List.of(
                         new RateComponent("base", table.successRate()),
@@ -166,7 +171,7 @@ public class EnhanceService {
                 materialCost,
                 rateBreakdown,
                 failChance,
-                effectiveProtection ? 0.0 : failChance,
+                effectiveProtection ? 0.0 : Math.max(0.0, failChance - formDestroyReduction),
                 protectionItemId
         );
     }
@@ -263,9 +268,16 @@ public class EnhanceService {
             }
         }
 
-        EnhanceOutcome outcome = roll < successThreshold
+        EnhanceOutcome rolled = roll < successThreshold
                 ? EnhanceOutcome.SUCCESS
                 : (effectiveProtection ? EnhanceOutcome.PROTECTED_FAIL : EnhanceOutcome.FAIL_DESTROYED);
+        // 유물형 (plan/02): destruction −2%p — the first 2%p of failures keep the sword without a ticket.
+        String equippedForm = currentSave.equipped().map(WeaponInstance::form).orElse(WeaponInstance.FORM_BASE);
+        boolean formSaved = rolled == EnhanceOutcome.FAIL_DESTROYED
+                && roll < successThreshold + formService.form(equippedForm).destroyReduction();
+        final EnhanceOutcome outcome = formSaved ? EnhanceOutcome.PROTECTED_FAIL : rolled;
+        // The next sword's form is rolled once, before the save changes (a retried write does not reroll).
+        final String nextForm = outcome == EnhanceOutcome.SUCCESS ? formService.roll(userId, nextWeaponId, "enhance") : null;
         Map<String, Integer> failureRewards = outcome == EnhanceOutcome.SUCCESS
                 ? Map.of()
                 : failureRewardService.generateRewards(weapon.failureRewardGroup());
@@ -291,7 +303,7 @@ public class EnhanceService {
                 // not kept (2026-12-08 decision). Only the lineage's starter stays: enhancing it leaves a fresh
                 // protected starter in storage (one starter per lineage).
                 WeaponInstance advanced = equipped.withWeaponId(nextWeaponId)
-                        .withForm(WeaponInstance.FORM_BASE)
+                        .withForm(nextForm)
                         .withStarter(false);
                 PlayerSaveData next = weaponStorageService.replace(base, advanced);
                 if (equipped.starter()) {

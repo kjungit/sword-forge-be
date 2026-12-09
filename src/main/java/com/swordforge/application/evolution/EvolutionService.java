@@ -29,6 +29,9 @@ public class EvolutionService {
     private final WeaponStorageService weaponStorageService;
     private final EconomyLogService economyLogService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.form.FormService formService;
+
     public EvolutionService(
             WeaponCatalogService weaponCatalogService,
             EvolutionRequirementService evolutionRequirementService,
@@ -102,13 +105,15 @@ public class EvolutionService {
             consumedWeapons.merge(currentSave.require(id).weaponId(), 1, Integer::sum);
         }
 
+        // the evolved sword's form is rolled once, before the save changes (plan/02)
+        String evolvedForm = formService.roll(userId, targetId, "evolution");
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
             if (save.equippedInstanceId() != equipped.instanceId()) {
                 throw new IllegalArgumentException("equipped weapon changed");
             }
             Map<String, Long> materials = PlayerSaveService.deductMaterials(save.materials(), requirement.requiredMaterials());
             PlayerSaveData next = weaponStorageService.remove(save, consumed).withMaterials(materials);
-            WeaponInstance evolved = equipped.withWeaponId(targetId).withForm(WeaponInstance.FORM_BASE).withStarter(false);
+            WeaponInstance evolved = equipped.withWeaponId(targetId).withForm(evolvedForm).withStarter(false);
             next = weaponStorageService.replace(next, evolved).withEquipped(evolved.instanceId());
             next = next.withProgress(
                     playerSaveService.appendUnique(next.unlockedWeaponShop(), targetId),

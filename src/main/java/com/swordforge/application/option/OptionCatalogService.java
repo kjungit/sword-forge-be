@@ -34,11 +34,13 @@ public class OptionCatalogService {
     public static final String VALUE = "value";
 
     private final ObjectMapper objectMapper;
+    private final com.swordforge.application.form.FormService formService;
     private SwordOptionCatalog catalog;
     private Map<String, SwordOptionCatalog.Definition> byId = Map.of();
 
-    public OptionCatalogService(ObjectMapper objectMapper) {
+    public OptionCatalogService(ObjectMapper objectMapper, com.swordforge.application.form.FormService formService) {
         this.objectMapper = objectMapper;
+        this.formService = formService;
     }
 
     @PostConstruct
@@ -73,6 +75,11 @@ public class OptionCatalogService {
         return catalog.lineCounts().get(grade.code()).max();
     }
 
+    /** Grand and relic forms hold one more line than the grade (plan/02). */
+    public int maxLines(Grade grade, String form) {
+        return maxLines(grade) + formService.form(form).extraOptionLines();
+    }
+
     /** How many lines a sword of this grade starts with; the rare 1~2 roll is fixed per (player, sword). */
     public int startingLines(String userId, long instanceId, Grade grade) {
         SwordOptionCatalog.LineCount count = catalog.lineCounts().get(grade.code());
@@ -88,8 +95,14 @@ public class OptionCatalogService {
      * sword and slot, so normalizing the same save twice gives the same options. Never removes lines.
      */
     public List<Map<String, Object>> fill(String userId, long instanceId, String weaponId, List<Map<String, Object>> lines) {
+        return fill(userId, instanceId, weaponId, WeaponInstanceForms.BASE, lines);
+    }
+
+    /** Fill with the form's extra starting line (grand, relic). */
+    public List<Map<String, Object>> fill(String userId, long instanceId, String weaponId, String form, List<Map<String, Object>> lines) {
         Grade grade = gradeOf(weaponId);
-        int target = Math.min(startingLines(userId, instanceId, grade), maxLines(grade));
+        int extra = formService.form(form).extraOptionLines();
+        int target = Math.min(startingLines(userId, instanceId, grade) + extra, maxLines(grade, form));
         List<Map<String, Object>> result = new ArrayList<>(lines);
         for (int slot = result.size(); slot < target; slot++) {
             SeededRandom random = new SeededRandom(seed(userId, instanceId, "slot:" + slot));
@@ -132,16 +145,26 @@ public class OptionCatalogService {
         return line;
     }
 
-    /** Value of a line on a sword of this grade, one decimal. */
+    /** Value of a line on a base-form sword of this grade, one decimal. */
     public double valueOf(Map<String, Object> line, Grade grade) {
+        return valueOf(line, grade, WeaponInstanceForms.BASE);
+    }
+
+    /** Value of a line: refined swords widen the range by optionRangeBonus (+20%). */
+    public double valueOf(Map<String, Object> line, Grade grade, String form) {
         SwordOptionCatalog.Definition definition = find(idOf(line));
         List<Double> range = definition.ranges().get(grade.code());
         double base = range.get(0) + rollOf(line) * (range.get(1) - range.get(0));
-        return Math.round(base * (1 + catalog.levelStep() * levelOf(line)) * 10) / 10.0;
+        double formBonus = 1 + formService.form(form).optionRangeBonus();
+        return Math.round(base * formBonus * (1 + catalog.levelStep() * levelOf(line)) * 10) / 10.0;
     }
 
-    /** Lines with their computed value for this sword's grade (and unknown option ids dropped). */
     public List<Map<String, Object>> value(String weaponId, List<Map<String, Object>> lines) {
+        return value(weaponId, WeaponInstanceForms.BASE, lines);
+    }
+
+    /** Lines with their computed value for this sword's grade and form (and unknown option ids dropped). */
+    public List<Map<String, Object>> value(String weaponId, String form, List<Map<String, Object>> lines) {
         Grade grade = gradeOf(weaponId);
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> line : lines) {
@@ -153,7 +176,7 @@ public class OptionCatalogService {
             copy.put(ROLL, rollOf(line));
             copy.put(LEVEL, levelOf(line));
             copy.put(LOCKED, lockedOf(line));
-            copy.put(VALUE, valueOf(copy, grade));
+            copy.put(VALUE, valueOf(copy, grade, form));
             result.add(copy);
         }
         return result;
@@ -161,12 +184,16 @@ public class OptionCatalogService {
 
     /** Sum of one effect over a sword's lines (e.g. idle_gold_percent). */
     public double total(String weaponId, List<Map<String, Object>> lines, String effect) {
+        return total(weaponId, WeaponInstanceForms.BASE, lines, effect);
+    }
+
+    public double total(String weaponId, String form, List<Map<String, Object>> lines, String effect) {
         Grade grade = gradeOf(weaponId);
         double sum = 0;
         for (Map<String, Object> line : lines) {
             SwordOptionCatalog.Definition definition = byId.get(idOf(line));
             if (definition != null && definition.effect().equals(effect)) {
-                sum += valueOf(line, grade);
+                sum += valueOf(line, grade, form);
             }
         }
         return sum;
@@ -200,6 +227,10 @@ public class OptionCatalogService {
 
     private static Grade gradeOf(String weaponId) {
         return Grade.from(WeaponIds.slotOf(weaponId).split("_")[0]);
+    }
+
+    private static final class WeaponInstanceForms {
+        static final String BASE = com.swordforge.domain.weapon.WeaponInstance.FORM_BASE;
     }
 
     private static long seed(String userId, long instanceId, String salt) {

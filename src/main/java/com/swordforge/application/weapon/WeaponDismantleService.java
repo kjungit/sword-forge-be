@@ -35,6 +35,9 @@ public class WeaponDismantleService {
     private final EconomyLogService economyLogService;
     private final WeaponStorageService weaponStorageService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.form.FormService formService;
+
     public WeaponDismantleService(
             WeaponCatalogService weaponCatalogService,
             FailureRewardService failureRewardService,
@@ -91,7 +94,7 @@ public class WeaponDismantleService {
                 dismantled.merge(target.weaponId(), 1, Integer::sum);
             }
             gained.clear();
-            gained.putAll(yieldFor(dismantled));
+            gained.putAll(yieldFor(targets));
             return weaponStorageService.remove(save, instanceIds)
                     .withMaterials(playerSaveService.mergeMaterials(save.materials(), gained));
         });
@@ -114,6 +117,19 @@ public class WeaponDismantleService {
                 updated.weaponInventory(),
                 updated.currentWeaponId()
         );
+    }
+
+    /** Failure rewards per sword × the form's dismantle multiplier (plan/02: ×1, ×1.2, ×1.5, ×2), rounded. */
+    private Map<String, Integer> yieldFor(List<WeaponInstance> swords) {
+        Map<String, Integer> total = new LinkedHashMap<>();
+        for (WeaponInstance sword : swords) {
+            WeaponDefinition weapon = weaponCatalogService.findById(sword.weaponId());
+            double multiplier = formService.form(sword.form()).dismantleMultiplier();
+            for (Map.Entry<String, Integer> reward : failureRewardService.maxRewards(weapon.failureRewardGroup()).entrySet()) {
+                total.merge(reward.getKey(), (int) Math.round(reward.getValue() * multiplier), Integer::sum);
+            }
+        }
+        return Map.copyOf(total);
     }
 
     private Map<String, Integer> yieldFor(Map<String, Integer> weapons) {

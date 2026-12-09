@@ -10,7 +10,8 @@ public record WeaponPurchaseResponse(
         long instanceId,
         Map<String, Integer> cost,
         Map<String, Long> remainingMaterials,
-        String equippedWeaponId
+        String equippedWeaponId,
+        String form
 ) {
     public static WeaponPurchaseResponse from(WeaponPurchaseService.PurchaseResult result) {
         return new WeaponPurchaseResponse(
@@ -19,7 +20,8 @@ public record WeaponPurchaseResponse(
                 result.instanceId(),
                 result.cost(),
                 result.remainingMaterials(),
-                result.equippedWeaponId()
+                result.equippedWeaponId(),
+                result.form()
         );
     }
 }

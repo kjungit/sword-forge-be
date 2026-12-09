@@ -49,7 +49,7 @@ public class ShopApiController {
     public ApiResponse<WeaponPurchaseResponse> purchase(@Valid @RequestBody WeaponPurchaseRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
         return ApiResponse.ok(WeaponPurchaseResponse.from(
-                weaponPurchaseService.purchase(request.userId(), request.weaponId())
+                weaponPurchaseService.purchase(request.userId(), request.weaponId(), request.form())
         ));
     }
 

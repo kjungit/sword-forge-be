@@ -26,6 +26,11 @@ public class WeaponPurchaseService {
     private final EconomyLogService economyLogService;
     private final WeaponStorageService weaponStorageService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.form.FormService formService;
+
+    public static final String FORM_SELECT_TICKET = "form_select_ticket";
+
     public WeaponPurchaseService(
             WeaponCatalogService weaponCatalogService,
             PlayerSaveService playerSaveService,
@@ -52,10 +57,29 @@ public class WeaponPurchaseService {
     /** Exchange shop: materials for a sword made before. The new instance is equipped. */
     @Transactional
     public PurchaseResult purchase(String userId, String requestedWeaponId) {
+        return purchase(userId, requestedWeaponId, null);
+    }
+
+    /**
+     * 검 교환소. The new sword's form is rolled (plan/02), or chosen with 형태 지정권 when {@code chosenForm} is
+     * given (not relic; the ticket is spent).
+     */
+    @Transactional
+    public PurchaseResult purchase(String userId, String requestedWeaponId, String chosenForm) {
         WeaponDefinition weapon = weaponCatalogService.findById(requestedWeaponId);
         String weaponId = weapon.id();
         Map<String, Integer> cost = calculateCost(weapon);
         final long[] instanceId = {0L};
+        PlayerSaveData before = playerSaveService.getOrCreate(userId);
+        if (chosenForm != null && before.specialItems().getOrDefault(FORM_SELECT_TICKET, 0) <= 0) {
+            throw new IllegalArgumentException("not enough special items: " + FORM_SELECT_TICKET);
+        }
+        if (!before.unlockedWeaponShop().contains(weaponId)) {
+            throw new IllegalArgumentException("weapon is not unlocked yet: " + weaponId);
+        }
+        String form = chosenForm != null
+                ? formService.choose(userId, weaponId, chosenForm, "exchange")
+                : formService.roll(userId, weaponId, "exchange");
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
             if (!save.unlockedWeaponShop().contains(weaponId)) {
                 throw new IllegalArgumentException("weapon is not unlocked yet: " + weaponId);
@@ -66,10 +90,22 @@ public class WeaponPurchaseService {
             if (weaponStorageService.isFull(save)) {
                 throw new IllegalArgumentException("weapon storage is full");
             }
+            Map<String, Integer> items = save.specialItems();
+            if (chosenForm != null) {
+                Map<String, Integer> spent = new java.util.LinkedHashMap<>(items);
+                int owned = spent.getOrDefault(FORM_SELECT_TICKET, 0);
+                if (owned <= 0) {
+                    throw new IllegalArgumentException("not enough special items: " + FORM_SELECT_TICKET);
+                }
+                if (owned == 1) spent.remove(FORM_SELECT_TICKET); else spent.put(FORM_SELECT_TICKET, owned - 1);
+                items = Map.copyOf(spent);
+            }
             WeaponStorageService.Added added = weaponStorageService.add(
-                    save.withMaterials(PlayerSaveService.deductMaterials(save.materials(), cost)), weaponId, "exchange");
+                    save.withMaterials(PlayerSaveService.deductMaterials(save.materials(), cost)).withSpecialItems(items),
+                    weaponId, "exchange");
             instanceId[0] = added.instance().instanceId();
-            PlayerSaveData next = added.save().withEquipped(added.instance().instanceId());
+            PlayerSaveData withForm = weaponStorageService.replace(added.save(), added.instance().withForm(form));
+            PlayerSaveData next = withForm.withEquipped(added.instance().instanceId());
             return next.withProgress(
                     playerSaveService.appendUnique(next.unlockedWeaponShop(), weaponId),
                     playerSaveService.appendUnique(next.discoveredWeaponIds(), weaponId),
@@ -85,7 +121,11 @@ public class WeaponPurchaseService {
                 Map.of("weaponId", weaponId, "instanceId", instanceId[0])
         );
 
-        return new PurchaseResult(userId, weaponId, instanceId[0], cost, updated.materials(), updated.currentWeaponId());
+        if (chosenForm != null) {
+            economyLogService.logSpecialItemDeltas(userId, "form_select", weaponId, Map.of(FORM_SELECT_TICKET, -1),
+                    updated.specialItems(), Map.of("form", form, "instanceId", instanceId[0]));
+        }
+        return new PurchaseResult(userId, weaponId, instanceId[0], cost, updated.materials(), updated.currentWeaponId(), form);
     }
 
     public SalePreview salePreview(String weaponId) {
@@ -202,7 +242,9 @@ public class WeaponPurchaseService {
             long instanceId,
             Map<String, Integer> cost,
             Map<String, Long> remainingMaterials,
-            String equippedWeaponId
+            String equippedWeaponId,
+            // the new sword's form (rolled, or chosen with 형태 지정권)
+            String form
     ) {
     }
 

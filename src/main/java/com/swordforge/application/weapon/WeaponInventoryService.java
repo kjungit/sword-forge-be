@@ -17,6 +17,9 @@ public class WeaponInventoryService {
     private final PlayerSaveService playerSaveService;
     private final WeaponStorageService weaponStorageService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.form.FormService formService;
+
     public WeaponInventoryService(
             WeaponCatalogService weaponCatalogService,
             PlayerSaveService playerSaveService,
@@ -70,6 +73,8 @@ public class WeaponInventoryService {
     /** "보관하고 처음부터": the equipped sword stays in storage and the lineage starter is equipped. */
     @Transactional
     public PlayerSaveData restart(String userId, String lineage) {
+        // restarting is a roll too (plan/02): the starter gets a new form
+        String form = formService.roll(userId, WeaponIds.starterOf(lineage), "restart");
         return playerSaveService.mutate(userId, save -> {
             if (!save.unlockedLineages().contains(lineage)) {
                 throw new IllegalArgumentException("lineage is not unlocked: " + lineage);
@@ -79,7 +84,7 @@ public class WeaponInventoryService {
                     .filter(weapon -> weapon.starter() && weapon.weaponId().equals(starterId))
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("missing starter for " + lineage));
-            return save.withEquipped(starter.instanceId());
+            return weaponStorageService.replace(save, starter.withForm(form)).withEquipped(starter.instanceId());
         });
     }
 

@@ -88,11 +88,12 @@ class EssenceTests {
         EnhanceService.EnhanceResult destroyed = enhanceService.attempt(userId, now.weaponId(), false, null, List.of(), true, 0.999, 0.99);
         Assertions.assertEquals(EnhanceOutcome.FAIL_DESTROYED, destroyed.outcome());
         Assertions.assertTrue(destroyed.soulKeeperUsed());
-        Assertions.assertEquals(3, destroyed.essences().size());
+        // every line of the sword (3, or 4 when the success rolled grand or relic)
+        Assertions.assertEquals(now.options().size(), destroyed.essences().size());
         Assertions.assertEquals("legendary", destroyed.essences().get(0).grade());
         PlayerSaveData after = playerSaveService.getOrCreate(userId);
         Assertions.assertEquals(1, after.specialItems().get(KEEPER));
-        Assertions.assertEquals(3, after.specialItems().get(ESSENCE));
+        Assertions.assertEquals(now.options().size(), after.specialItems().get(ESSENCE));
 
         // asking for the charm without one is refused before anything happens
         String poor = "essence-keeper-none";

@@ -165,7 +165,7 @@ public class OptionService {
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
             WeaponInstance sword = save.require(instanceId);
             List<Map<String, Object>> lines = copy(sword.options());
-            if (lines.size() >= optionCatalogService.maxLines(gradeOf(sword.weaponId()))) {
+            if (lines.size() >= optionCatalogService.maxLines(gradeOf(sword.weaponId()), sword.form())) {
                 throw new IllegalArgumentException("this sword already has the most option lines for its grade");
             }
             Map<String, Integer> items = spendItem(save.specialItems(), AWAKENING_SCROLL);

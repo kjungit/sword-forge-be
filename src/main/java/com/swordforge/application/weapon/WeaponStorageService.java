@@ -35,8 +35,12 @@ public class WeaponStorageService {
     private final WeaponCatalogService weaponCatalogService;
     private final com.swordforge.application.option.OptionCatalogService optionCatalogService;
 
+    private final com.swordforge.application.form.FormService formService;
+
     public WeaponStorageService(WeaponCatalogService weaponCatalogService,
-                                com.swordforge.application.option.OptionCatalogService optionCatalogService) {
+                                com.swordforge.application.option.OptionCatalogService optionCatalogService,
+                                com.swordforge.application.form.FormService formService) {
+        this.formService = formService;
         this.weaponCatalogService = weaponCatalogService;
         this.optionCatalogService = optionCatalogService;
     }
@@ -101,8 +105,12 @@ public class WeaponStorageService {
         // each line's value for the sword's current grade.
         for (int i = 0; i < weapons.size(); i++) {
             WeaponInstance weapon = weapons.get(i);
-            var lines = optionCatalogService.fill(save.userId(), weapon.instanceId(), weapon.weaponId(), weapon.options());
-            weapons.set(i, weapon.withOptions(optionCatalogService.value(weapon.weaponId(), lines)));
+            // a form the grade cannot have (old data) reads as base
+            if (!formService.allowed(com.swordforge.application.form.FormService.gradeOf(weapon.weaponId()), weapon.form())) {
+                weapon = weapon.withForm(WeaponInstance.FORM_BASE);
+            }
+            var lines = optionCatalogService.fill(save.userId(), weapon.instanceId(), weapon.weaponId(), weapon.form(), weapon.options());
+            weapons.set(i, weapon.withOptions(optionCatalogService.value(weapon.weaponId(), weapon.form(), lines)));
         }
 
         long equipped = save.equippedInstanceId();
