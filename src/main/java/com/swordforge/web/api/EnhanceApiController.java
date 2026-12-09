@@ -45,6 +45,8 @@ public class EnhanceApiController {
                         request.useProtection(),
                         request.rateBoostItemId(),
                         request.supportInstanceIds(),
+                        request.useSoulKeeper(),
+                        null,
                         null
                 )
         ));

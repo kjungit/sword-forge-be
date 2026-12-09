@@ -67,6 +67,12 @@
       }
     }
   },
+  "essence": {
+    "dropChance": 0.3,
+    "soulKeeperItemId": "soul_keeper_charm",
+    "graftItemId": "essence_graft_scroll",
+    "essenceItemId": "sword_soul_essence"
+  },
   "options": [
     {
       "id": "keen",

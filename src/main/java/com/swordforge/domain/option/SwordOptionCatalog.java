@@ -14,8 +14,13 @@ public record SwordOptionCatalog(
         int maxLevel,
         double levelStep,
         Refine refine,
+        Essence essence,
         List<Definition> options
 ) {
+    /** Destruction keeps one line as 검혼 정수 at dropChance; with the soul keeper charm, every line. */
+    public record Essence(double dropChance, String soulKeeperItemId, String graftItemId, String essenceItemId) {
+    }
+
     public record LineCount(int min, int max) {
     }
 

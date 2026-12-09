@@ -15,6 +15,8 @@ public record EnhanceAttemptRequest(
         boolean useProtection,
         String rateBoostItemId,
         // Stored sword instances fed as support materials (max 3).
-        List<Long> supportInstanceIds
+        List<Long> supportInstanceIds,
+        // 혼백 보존부: on destruction every option line becomes 검혼 정수 (spent only then).
+        boolean useSoulKeeper
 ) {
 }

@@ -31,6 +31,8 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 public class EnhanceService {
 
+    private final com.swordforge.application.option.EssenceService essenceService;
+
     private static final double PITY_STACK_RATE_BONUS = 0.02;
     private static final double MAX_PITY_RATE_BONUS = 0.20;
 
@@ -59,8 +61,10 @@ public class EnhanceService {
             EconomyLogService economyLogService,
             EnhanceSupportService enhanceSupportService,
             WeaponStorageService weaponStorageService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            com.swordforge.application.option.EssenceService essenceService
     ) {
+        this.essenceService = essenceService;
         this.weaponCatalogService = weaponCatalogService;
         this.enhanceTableService = enhanceTableService;
         this.playerSaveService = playerSaveService;
@@ -196,6 +200,25 @@ public class EnhanceService {
             List<Long> supportInstanceIds,
             Double rollOverride
     ) {
+        return attempt(userId, weaponId, useProtection, rateBoostItemId, supportInstanceIds, false, rollOverride, null);
+    }
+
+    /**
+     * @param useSoulKeeper 혼백 보존부: if the sword is destroyed, every option line becomes 검혼 정수 (the charm is
+     *                      spent only then). Without it one line is kept at the essence drop chance.
+     * @param essenceRoll   test override for the essence drop roll (null: random)
+     */
+    @Transactional
+    public EnhanceResult attempt(
+            String userId,
+            String weaponId,
+            boolean useProtection,
+            String rateBoostItemId,
+            List<Long> supportInstanceIds,
+            boolean useSoulKeeper,
+            Double rollOverride,
+            Double essenceRoll
+    ) {
         WeaponDefinition weapon = weaponCatalogService.findById(weaponId);
         weaponId = weapon.id();
         final String enhancedWeaponId = weaponId;
@@ -227,6 +250,9 @@ public class EnhanceService {
         }
         if (rateBoostItem != null && currentSave.specialItems().getOrDefault(rateBoostItem.id(), 0) <= 0) {
             throw new IllegalArgumentException("not enough boost item: " + rateBoostItem.id());
+        }
+        if (useSoulKeeper && currentSave.specialItems().getOrDefault(essenceService.soulKeeperItemId(), 0) <= 0) {
+            throw new IllegalArgumentException("not enough special items: " + essenceService.soulKeeperItemId());
         }
         if (playerSaveService.goldOf(currentSave.materials()) < goldCost) {
             throw new IllegalArgumentException("not enough gold");
@@ -298,6 +324,13 @@ public class EnhanceService {
                     .map(best -> next.withEquipped(best.instanceId()))
                     .orElse(next);
         });
+        List<com.swordforge.application.option.EssenceService.EssenceView> essences = outcome == EnhanceOutcome.FAIL_DESTROYED
+                ? essenceService.onDestroyed(userId, currentSave.require(currentSave.equippedInstanceId()), useSoulKeeper,
+                        essenceRoll != null ? essenceRoll : ThreadLocalRandom.current().nextDouble(),
+                        ThreadLocalRandom.current().nextDouble())
+                : List.of();
+        boolean soulKeeperUsed = useSoulKeeper && outcome == EnhanceOutcome.FAIL_DESTROYED
+                && !currentSave.require(currentSave.equippedInstanceId()).options().isEmpty();
         int pityStackAfter = updated.pityStacks().getOrDefault(pityKey, 0);
         enhanceAttemptRepository.save(new EnhanceAttemptEntity(
                 userId,
@@ -367,7 +400,9 @@ public class EnhanceService {
                 pityBonus,
                 support.supportInstanceIds(),
                 support.bonus(),
-                updated.equipped().orElse(null)
+                updated.equipped().orElse(null),
+                essences,
+                soulKeeperUsed
         );
     }
 
@@ -614,7 +649,10 @@ public class EnhanceService {
             List<Long> supportInstanceIds,
             double supportBonus,
             // The equipped sword after the attempt.
-            WeaponInstance weapon
+            WeaponInstance weapon,
+            // 검혼 정수 kept from a destroyed sword, and whether 혼백 보존부 was spent.
+            List<com.swordforge.application.option.EssenceService.EssenceView> essences,
+            boolean soulKeeperUsed
     ) {
     }
 

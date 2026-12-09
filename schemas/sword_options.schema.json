@@ -11,7 +11,8 @@
     "maxLevel",
     "levelStep",
     "refine",
-    "options"
+    "options",
+    "essence"
   ],
   "properties": {
     "_comment": {
@@ -319,6 +320,32 @@
               }
             }
           }
+        }
+      }
+    },
+    "essence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dropChance",
+        "soulKeeperItemId",
+        "graftItemId",
+        "essenceItemId"
+      ],
+      "properties": {
+        "dropChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "soulKeeperItemId": {
+          "type": "string"
+        },
+        "graftItemId": {
+          "type": "string"
+        },
+        "essenceItemId": {
+          "type": "string"
         }
       }
     }

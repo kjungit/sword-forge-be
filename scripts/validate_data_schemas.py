@@ -530,6 +530,12 @@ def validate_sword_options() -> list:
             errors.append(f"sword_options.json: refine.byGrade.{g}.scrollId must be an option_refine item for {g}")
         if cost["materialId"] not in materials:
             errors.append(f"sword_options.json: refine.byGrade.{g}.materialId {cost['materialId']} is not a material")
+    essence = data["essence"]
+    for key, effect in (("soulKeeperItemId", "option_keep_on_destroy"), ("graftItemId", "option_graft"),
+                        ("essenceItemId", "option_essence")):
+        item = items.get(essence[key])
+        if not item or item.get("effect") != effect:
+            errors.append(f"sword_options.json: essence.{key} must be an {effect} item")
     return errors
 
 

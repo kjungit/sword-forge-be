@@ -33,9 +33,12 @@ public class OptionApiController {
     private final OptionService optionService;
     private final PlayerSaveService playerSaveService;
     private final RequestUserGuard requestUserGuard;
+    private final com.swordforge.application.option.EssenceService essenceService;
 
     public OptionApiController(OptionCatalogService optionCatalogService, OptionService optionService,
-                               PlayerSaveService playerSaveService, RequestUserGuard requestUserGuard) {
+                               PlayerSaveService playerSaveService, RequestUserGuard requestUserGuard,
+                               com.swordforge.application.option.EssenceService essenceService) {
+        this.essenceService = essenceService;
         this.optionCatalogService = optionCatalogService;
         this.optionService = optionService;
         this.playerSaveService = playerSaveService;
@@ -80,6 +83,21 @@ public class OptionApiController {
     public ApiResponse<SwordOptions> awaken(@Valid @RequestBody OptionSwordRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
         return ApiResponse.ok(view(optionService.awaken(request.userId(), request.instanceId()).sword()));
+    }
+
+    /** 검혼 정수 the player holds (value shown for the grade it came from). */
+    @GetMapping("/essences")
+    public ApiResponse<List<com.swordforge.application.option.EssenceService.EssenceView>> essences(@RequestParam String userId) {
+        requestUserGuard.requireSelfOrAdmin(userId);
+        return ApiResponse.ok(essenceService.list(userId));
+    }
+
+    /** 검혼 이식서: puts an essence's option on a sword (a free line, or replaces {@code line}). */
+    @PostMapping("/graft")
+    public ApiResponse<SwordOptions> graft(@Valid @RequestBody com.swordforge.web.dto.EssenceGraftRequest request) {
+        requestUserGuard.requireSelfOrAdmin(request.userId());
+        return ApiResponse.ok(view(essenceService.graft(request.userId(), request.essenceId(), request.instanceId(),
+                request.line()).sword()));
     }
 
     private SwordOptions view(WeaponInstance sword) {

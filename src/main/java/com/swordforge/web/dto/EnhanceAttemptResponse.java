@@ -30,7 +30,10 @@ public record EnhanceAttemptResponse(
         double pityBonus,
         java.util.List<Long> supportInstanceIds,
         double supportBonus,
-        com.swordforge.domain.weapon.WeaponInstance weapon
+        com.swordforge.domain.weapon.WeaponInstance weapon,
+        // 검혼 정수 kept when the sword was destroyed; soulKeeperUsed when 혼백 보존부 was spent.
+        java.util.List<com.swordforge.application.option.EssenceService.EssenceView> essences,
+        boolean soulKeeperUsed
 ) {
     public static EnhanceAttemptResponse from(EnhanceService.EnhanceResult result) {
         EnhanceOutcome outcome = result.outcome();
@@ -59,7 +62,9 @@ public record EnhanceAttemptResponse(
                 result.pityBonus(),
                 result.supportInstanceIds(),
                 result.supportBonus(),
-                result.weapon()
+                result.weapon(),
+                result.essences(),
+                result.soulKeeperUsed()
         );
     }
 }
