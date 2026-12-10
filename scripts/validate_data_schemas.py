@@ -29,6 +29,7 @@ SCHEMAS = {
     "raids.json": "raids.schema.json",
     "hunting_grounds.json": "hunting_grounds.schema.json",
     "facilities.json": "facilities.schema.json",
+    "missions.json": "missions.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -358,6 +359,7 @@ def cross_validate() -> list[str]:
     errors.extend(validate_raids())
     errors.extend(validate_hunting_grounds())
     errors.extend(validate_facilities())
+    errors.extend(validate_missions())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -640,6 +642,22 @@ def validate_facilities() -> list:
     for m in data["upgradeCost"]["materialByBand"]:
         if m not in materials:
             errors.append(f"facilities.json: band material {m} unknown")
+    return errors
+
+
+def validate_missions() -> list:
+    """data/missions.json: unique ids, reward items exist."""
+    errors = []
+    data = load_json(DATA_DIR / "missions.json")
+    items = {i["id"] for i in load_json(DATA_DIR / "special_items.json")}
+    ids = [m["id"] for m in data["daily"] + data["weekly"]]
+    if len(ids) != len(set(ids)):
+        errors.append(f"missions.json: duplicate mission ids {ids}")
+    rewards = [m["reward"] for m in data["daily"] + data["weekly"]] + [data["dailyAll"], data["weeklyAll"]] + data["attendance"]
+    for reward in rewards:
+        for item in reward["items"]:
+            if item not in items:
+                errors.append(f"missions.json: unknown reward item {item}")
     return errors
 
 

@@ -35,4 +35,10 @@ public interface EconomyTransactionLogRepository extends JpaRepository<EconomyTr
             @Param("itemId") String itemId,
             @Param("since") java.time.Instant since
     );
+
+    long countByUserIdAndTransactionTypeAndResourceIdAndCreatedAtGreaterThanEqual(
+            String userId, String transactionType, String resourceId, java.time.Instant since);
+
+    long countByUserIdAndTransactionTypeAndResourceKindAndCreatedAtGreaterThanEqual(
+            String userId, String transactionType, String resourceKind, java.time.Instant since);
 }

@@ -20,4 +20,6 @@ public interface EnhanceAttemptRepository extends JpaRepository<EnhanceAttemptEn
             @Param("protectionUsed") Boolean protectionUsed,
             Pageable pageable
     );
+
+    long countByUserIdAndCreatedAtGreaterThanEqual(String userId, java.time.Instant since);
 }
