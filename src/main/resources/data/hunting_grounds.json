@@ -1,0 +1,65 @@
+{
+  "_comment": "plan/04 사냥터 (draft). recommended attack = the region's raid boss reference sword; region N opens on stage 1 of the region N-1 boss.",
+  "maxOfflineHours": 8,
+  "materialSeconds": 30,
+  "weaknessMaterialBonus": 0.3,
+  "underpoweredFloor": 0.25,
+  "grounds": [
+    {
+      "region": 1,
+      "nameKo": "무너진 채석장",
+      "weakness": null,
+      "unlockBossId": null,
+      "materialId": "cracked_iron_piece"
+    },
+    {
+      "region": 2,
+      "nameKo": "잿불 폐광",
+      "weakness": "jade",
+      "unlockBossId": "stonehead",
+      "materialId": "cold_ember_powder"
+    },
+    {
+      "region": 3,
+      "nameKo": "서리 갈대늪",
+      "weakness": "ember",
+      "unlockBossId": "hwamuk",
+      "materialId": "blue_black_jade_fragment"
+    },
+    {
+      "region": 4,
+      "nameKo": "원한의 대숲",
+      "weakness": "jade",
+      "unlockBossId": "seolhui",
+      "materialId": "grudge_iron_dust"
+    },
+    {
+      "region": 5,
+      "nameKo": "가라앉은 용궁",
+      "weakness": "thunder",
+      "unlockBossId": "jukgeom",
+      "materialId": "cracked_soul_stone"
+    },
+    {
+      "region": 6,
+      "nameKo": "무쇠 거인의 협곡",
+      "weakness": "thunder",
+      "unlockBossId": "haeryeon",
+      "materialId": "abyss_trace"
+    },
+    {
+      "region": 7,
+      "nameKo": "별이 떨어진 고원",
+      "weakness": "ember",
+      "unlockBossId": "cheolbu",
+      "materialId": "sealed_stardust"
+    },
+    {
+      "region": 8,
+      "nameKo": "심연의 문",
+      "weakness": null,
+      "unlockBossId": "seonghon",
+      "materialId": "cataclysm_remnant"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hunting_grounds.schema.json",
+  "title": "HuntingGrounds",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "maxOfflineHours",
+    "materialSeconds",
+    "weaknessMaterialBonus",
+    "underpoweredFloor",
+    "grounds"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "maxOfflineHours": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "materialSeconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "weaknessMaterialBonus": {
+      "type": "number",
+      "minimum": 0
+    },
+    "underpoweredFloor": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "grounds": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "region",
+          "nameKo",
+          "weakness",
+          "unlockBossId",
+          "materialId"
+        ],
+        "properties": {
+          "region": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "nameKo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "weakness": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unlockBossId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "materialId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

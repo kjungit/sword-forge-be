@@ -1,0 +1,58 @@
+{
+  "_comment": "plan/02 도감 보상 (draft). entry gold = the slot's enhance cost × goldCostMultiplier.",
+  "entryRewards": {
+    "base": {
+      "goldCostMultiplier": 0.5,
+      "items": {}
+    },
+    "refined": {
+      "goldCostMultiplier": 1.0,
+      "items": {
+        "reroll_scroll": 1
+      }
+    },
+    "grand": {
+      "goldCostMultiplier": 0,
+      "items": {
+        "enhance_rate_boost_5": 1
+      }
+    },
+    "relic": {
+      "goldCostMultiplier": 0,
+      "items": {
+        "awakening_scroll": 1
+      }
+    }
+  },
+  "lineageMilestones": [
+    {
+      "percent": 25,
+      "items": {
+        "option_lock_seal": 2
+      }
+    },
+    {
+      "percent": 50,
+      "items": {
+        "form_select_ticket": 1
+      }
+    },
+    {
+      "percent": 75,
+      "items": {
+        "legendary_protection_ticket": 1
+      }
+    },
+    {
+      "percent": 100,
+      "items": {},
+      "idleGoldPercent": 5
+    }
+  ],
+  "swordCompleteRaidAttackPercent": 0.3,
+  "gradeBundleExchangeDiscount": 0.1,
+  "caps": {
+    "raidAttackPercent": 25,
+    "idleGoldPercent": 15
+  }
+}

@@ -40,5 +40,96 @@
     "scope": "all",
     "effect": "enhance_rate_plus_10",
     "description": "다음 강화 성공 확률을 10% 올린다."
+  },
+  {
+    "id": "refine_scroll_normal",
+    "nameKo": "초벌 벼림서",
+    "scope": "normal",
+    "effect": "option_refine",
+    "description": "일반 검의 옵션 1줄 강화를 시도한다."
+  },
+  {
+    "id": "refine_scroll_rare",
+    "nameKo": "청옥 벼림서",
+    "scope": "rare",
+    "effect": "option_refine",
+    "description": "레어 검의 옵션 1줄 강화를 시도한다."
+  },
+  {
+    "id": "refine_scroll_epic",
+    "nameKo": "심연 벼림서",
+    "scope": "epic",
+    "effect": "option_refine",
+    "description": "에픽 검의 옵션 1줄 강화를 시도한다."
+  },
+  {
+    "id": "refine_scroll_legendary",
+    "nameKo": "천명 벼림서",
+    "scope": "legendary",
+    "effect": "option_refine",
+    "description": "레전더리 검의 옵션 1줄 강화를 시도한다."
+  },
+  {
+    "id": "reroll_scroll",
+    "nameKo": "혼돈 재련서",
+    "scope": "all",
+    "effect": "option_reroll",
+    "description": "잠금하지 않은 옵션을 모두 다시 뽑는다. 강화 단계는 유지된다."
+  },
+  {
+    "id": "option_lock_seal",
+    "nameKo": "봉인 각인석",
+    "scope": "all",
+    "effect": "option_lock",
+    "description": "재련할 때 옵션 1줄을 고정한다."
+  },
+  {
+    "id": "awakening_scroll",
+    "nameKo": "각성 주문서",
+    "scope": "all",
+    "effect": "option_line_add",
+    "description": "옵션 줄 수를 1 늘린다(등급 한도까지)."
+  },
+  {
+    "id": "soul_keeper_charm",
+    "nameKo": "혼백 보존부",
+    "scope": "all",
+    "effect": "option_keep_on_destroy",
+    "description": "단계 강화로 검이 파괴될 때 옵션이 모두 검혼 정수로 남는다."
+  },
+  {
+    "id": "sword_soul_essence",
+    "nameKo": "검혼 정수",
+    "scope": "all",
+    "effect": "option_essence",
+    "description": "파괴된 검의 옵션 1줄이 담긴 결정."
+  },
+  {
+    "id": "essence_graft_scroll",
+    "nameKo": "검혼 이식서",
+    "scope": "all",
+    "effect": "option_graft",
+    "description": "검혼 정수의 옵션을 다른 검에 옮긴다."
+  },
+  {
+    "id": "ember_seed",
+    "nameKo": "적염의 불씨",
+    "scope": "all",
+    "effect": "lineage_unlock",
+    "description": "적염 계열을 열고 적염 기본검을 받는다."
+  },
+  {
+    "id": "thunder_seed",
+    "nameKo": "청뢰의 불씨",
+    "scope": "all",
+    "effect": "lineage_unlock",
+    "description": "청뢰 계열을 열고 청뢰 기본검을 받는다."
+  },
+  {
+    "id": "form_select_ticket",
+    "nameKo": "형태 지정권",
+    "scope": "all",
+    "effect": "form_select",
+    "description": "검 교환소에서 받을 검의 형태를 고른다(유물형 제외)."
   }
 ]

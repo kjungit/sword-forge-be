@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "economy.schema.json",
+  "title": "Economy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "secondsPerEnhanceAnchors"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "secondsPerEnhanceAnchors": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    }
+  }
+}

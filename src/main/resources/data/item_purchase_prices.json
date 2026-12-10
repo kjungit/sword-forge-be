@@ -1,0 +1,16 @@
+[
+  {"itemId": "basic_protection_ticket", "goldPrice": 1500, "dailyLimit": 10},
+  {"itemId": "middle_protection_ticket", "goldPrice": 400000, "dailyLimit": 10},
+  {"itemId": "advanced_protection_ticket", "goldPrice": 50000000, "dailyLimit": 10},
+  {"itemId": "legendary_protection_ticket", "goldPrice": 10000000000, "dailyLimit": 5},
+  {"itemId": "refine_scroll_normal", "goldPrice": 800, "dailyLimit": 10},
+  {"itemId": "refine_scroll_rare", "goldPrice": 200000, "dailyLimit": 10},
+  {"itemId": "refine_scroll_epic", "goldPrice": 25000000, "dailyLimit": 10},
+  {"itemId": "refine_scroll_legendary", "goldPrice": 5000000000, "dailyLimit": 10},
+  {"itemId": "enhance_rate_boost_5", "enhanceCostMultiplier": 0.5, "dailyLimit": 5},
+  {"itemId": "enhance_rate_boost_10", "enhanceCostMultiplier": 1.2, "dailyLimit": 3},
+  {"itemId": "reroll_scroll", "enhanceCostMultiplier": 2.0, "dailyLimit": 3},
+  {"itemId": "option_lock_seal", "enhanceCostMultiplier": 3.0, "dailyLimit": 3},
+  {"itemId": "soul_keeper_charm", "enhanceCostMultiplier": 5.0, "dailyLimit": 1},
+  {"itemId": "essence_graft_scroll", "enhanceCostMultiplier": 4.0, "dailyLimit": 1}
+]
