@@ -59,6 +59,9 @@ public class MinigameService {
             "stonehead", "hwamuk", "seolhui", "jukgeom", "haeryeon", "cheolbu", "seonghon", "mumyeong");
 
     private final MinigameCatalog catalog;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.idle.HuntingGroundService huntingGroundService;
     private final MinigameSessionRepository sessionRepository;
     private final MinigameRecordRepository recordRepository;
     private final PlayerSaveService playerSaveService;
@@ -230,7 +233,8 @@ public class MinigameService {
         PlayerSaveData save = playerSaveService.getOrCreate(userId);
         WeaponDefinition weapon = weaponCatalogService.findById(save.currentWeaponId());
         long enhanceCost = enhanceCostService.findCost(weapon.id());
-        int region = IdleIncomeService.DEFAULT_REGION;
+        // materials of the player's hunting ground (plan/09 5장)
+        int region = huntingGroundService.regionOf(userId);
         Map<String, Long> materials = new LinkedHashMap<>();
         Map<String, Integer> items = new LinkedHashMap<>();
         List<Grant> grants = new ArrayList<>();

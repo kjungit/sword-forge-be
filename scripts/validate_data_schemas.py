@@ -27,6 +27,7 @@ SCHEMAS = {
     "forms.json": "forms.schema.json",
     "codex.json": "codex.schema.json",
     "raids.json": "raids.schema.json",
+    "hunting_grounds.json": "hunting_grounds.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -354,6 +355,7 @@ def cross_validate() -> list[str]:
     errors.extend(validate_forms())
     errors.extend(validate_codex())
     errors.extend(validate_raids())
+    errors.extend(validate_hunting_grounds())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -604,6 +606,23 @@ def validate_raids() -> list:
         for i in reward_ids:
             if i not in items and i not in materials:
                 errors.append(f"raids.json: {b['id']} reward {i} unknown")
+    return errors
+
+
+def validate_hunting_grounds() -> list:
+    """data/hunting_grounds.json: regions 1..8, unlock bosses are the previous region's raid boss."""
+    errors = []
+    data = load_json(DATA_DIR / "hunting_grounds.json")
+    bosses = [b["id"] for b in load_json(DATA_DIR / "raids.json")["bosses"]]
+    materials = {m["id"] for m in load_json(DATA_DIR / "materials.json")}
+    for g in data["grounds"]:
+        expected = None if g["region"] == 1 else bosses[g["region"] - 2]
+        if g["unlockBossId"] != expected:
+            errors.append(f"hunting_grounds.json: region {g['region']} should unlock on {expected}")
+        if g["materialId"] not in materials:
+            errors.append(f"hunting_grounds.json: region {g['region']} material {g['materialId']} unknown")
+    if [g["region"] for g in data["grounds"]] != list(range(1, 9)):
+        errors.append("hunting_grounds.json: regions must be 1..8 in order")
     return errors
 
 

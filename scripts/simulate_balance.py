@@ -4,12 +4,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import random
 import statistics
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +39,20 @@ REGION_MATERIAL = {
     "cracked_soul_stone": 5, "abyss_trace": 6, "sealed_stardust": 7, "cataclysm_remnant": 8,
 }
 MATERIAL_SECONDS = 30   # one region material per this many seconds of idle (server IdleIncomeService, draft)
+# 사냥터 (hunting_grounds.json, 2026-12-10): region -> (recommended attack, weakness lineage). Filled in main().
+REGION_GROUNDS: Dict[int, Tuple[int, Optional[str]]] = {}
+UNDERPOWERED_FLOOR = 0.25
+WEAKNESS_MATERIAL_BONUS = 0.3
+
+
+def material_rate(region: int, attack_power: int) -> float:
+    """Server HuntingGroundService.materialRate for a jade sword without 수확: weakness ×1.3, below the
+    recommended attack in proportion (floor 25%)."""
+    if region not in REGION_GROUNDS:
+        return 1.0
+    recommended, weakness = REGION_GROUNDS[region]
+    rate = 1 + WEAKNESS_MATERIAL_BONUS if weakness == "jade" else 1.0
+    return rate * max(UNDERPOWERED_FLOOR, min(1.0, attack_power / recommended))
 
 
 def gold_per_strike(attack_power: int, region: int) -> int:
@@ -361,7 +376,7 @@ def wait_for_material(material_id: str, amount: int, materials: Counter, attack_
     region = REGION_MATERIAL.get(material_id)
     if region is None:
         return False
-    seconds = short * MATERIAL_SECONDS
+    seconds = math.ceil(short * MATERIAL_SECONDS / material_rate(region, attack_power))
     clock.seconds += seconds
     materials[material_id] += short
     material_sources[material_id] += short
@@ -798,6 +813,11 @@ def main() -> None:
     parser.add_argument("--region", type=int, default=1, help="seal stone region for idle gold (bonus +10%% per region from 2)")
     args = parser.parse_args()
     MATERIAL_SECONDS = args.material_seconds
+    global UNDERPOWERED_FLOOR, WEAKNESS_MATERIAL_BONUS
+    grounds = json.loads((ROOT / "src/main/resources/data/hunting_grounds.json").read_text(encoding="utf-8"))
+    raids = json.loads((ROOT / "src/main/resources/data/raids.json").read_text(encoding="utf-8"))
+    UNDERPOWERED_FLOOR = grounds["underpoweredFloor"]
+    WEAKNESS_MATERIAL_BONUS = grounds["weaknessMaterialBonus"]
 
     weapons = load_weapons()
     enhance_table = load_enhance_table()
@@ -808,6 +828,9 @@ def main() -> None:
     configured_sale_prices = load_weapon_gold_values(WEAPON_SALE_PRICES_PATH, "goldPrice")
     enhance_costs = load_weapon_gold_values(ENHANCE_COSTS_PATH, "goldCost")
     weapons_by_id = {weapon.id: weapon for weapon in weapons}
+    ref_by_region = {b["region"]: b["refSlot"] for b in raids["bosses"]}
+    for g in grounds["grounds"]:
+        REGION_GROUNDS[g["region"]] = (weapons_by_id[ref_by_region[g["region"]]].attack_power, g["weakness"])
     sale_prices = calculate_sale_prices(weapons, weapons_by_id, configured_sale_prices, enhance_costs)
 
     targets = [

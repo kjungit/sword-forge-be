@@ -18,10 +18,15 @@ public class IdleIncomeStateEntity {
     @Column(name = "last_claimed_at", nullable = false)
     private Instant lastClaimedAt;
 
-    /** Idle seconds toward the next region material (carried between claims). */
-    @Column(name = "material_progress_seconds", nullable = false)
+    /** Progress toward the next region material in 1/1000 s at the base rate (carried between claims). */
+    @Column(name = "material_progress_milli", nullable = false)
     @org.hibernate.annotations.ColumnDefault("0")
-    private long materialProgressSeconds;
+    private long materialProgressMilli;
+
+    /** The hunting ground the sword strikes (plan/04 사냥터). */
+    @Column(name = "region", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("1")
+    private int region = 1;
 
     protected IdleIncomeStateEntity() {
     }
@@ -40,11 +45,23 @@ public class IdleIncomeStateEntity {
     }
 
     public long getMaterialProgressSeconds() {
-        return materialProgressSeconds;
+        return materialProgressMilli / 1000;
     }
 
-    public void setMaterialProgressSeconds(long materialProgressSeconds) {
-        this.materialProgressSeconds = materialProgressSeconds;
+    public long getMaterialProgressMilli() {
+        return materialProgressMilli;
+    }
+
+    public void setMaterialProgressMilli(long value) {
+        this.materialProgressMilli = value;
+    }
+
+    public int getRegion() {
+        return region < 1 ? 1 : region;
+    }
+
+    public void setRegion(int region) {
+        this.region = region;
     }
 
     public void setLastClaimedAt(Instant lastClaimedAt) {

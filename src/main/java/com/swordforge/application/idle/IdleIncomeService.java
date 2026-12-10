@@ -42,6 +42,9 @@ public class IdleIncomeService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.swordforge.application.codex.CodexService codexService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private HuntingGroundService huntingGroundService;
+
     public IdleIncomeService(
             IdleIncomeStateRepository idleIncomeStateRepository,
             PlayerSaveService playerSaveService,
@@ -88,8 +91,9 @@ public class IdleIncomeService {
         IdleIncomeStateEntity state = idleIncomeStateRepository.findById(userId)
                 .orElseGet(() -> new IdleIncomeStateEntity(userId, now.minusSeconds(1)));
 
-        int region = DEFAULT_REGION;
-        long strikes = Math.min(MAX_CLAIM_SECONDS, elapsedSeconds(state.getLastClaimedAt(), now));
+        // the chosen hunting ground; offline time counts up to maxOfflineHours (plan/04: 8 h)
+        int region = state.getRegion();
+        long strikes = Math.min(huntingGroundService.maxOfflineSeconds(), elapsedSeconds(state.getLastClaimedAt(), now));
         var sword = currentSave.require(currentSave.equippedInstanceId());
         double attackPercent = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "attack_percent");
         // 재물운 options plus the codex's permanent idle gold bonus (full lineages)
@@ -98,10 +102,13 @@ public class IdleIncomeService {
         long attack = (long) Math.floor(weapon.attackPower() * (100.0 + attackPercent) / 100.0);
         long damage = strikes <= 0 ? 0L : Math.multiplyExact(attack, strikes);
         long goldGained = goldWithOptions(weapon.attackPower(), region, strikes, attackPercent, goldPercent);
-        String materialId = RegionMaterials.of(region);
-        long progress = state.getMaterialProgressSeconds() + strikes;
-        long materialGained = progress / MATERIAL_SECONDS;
-        state.setMaterialProgressSeconds(progress % MATERIAL_SECONDS);
+        String materialId = huntingGroundService.ground(region).materialId();
+        double harvest = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "material_drop_percent");
+        double materialRate = huntingGroundService.materialRate(region, weapon.id(), attack, harvest);
+        long progress = state.getMaterialProgressMilli() + (long) Math.floor(strikes * 1000.0 * materialRate);
+        long perMaterial = MATERIAL_SECONDS * 1000L;
+        long materialGained = progress / perMaterial;
+        state.setMaterialProgressMilli(progress % perMaterial);
 
         PlayerSaveData updatedSave = currentSave;
         if (goldGained > 0 || materialGained > 0) {
@@ -122,7 +129,8 @@ public class IdleIncomeService {
                             "strikes", strikes,
                             "damage", damage,
                             "attackPercent", attackPercent,
-                            "goldPercent", goldPercent
+                            "goldPercent", goldPercent,
+                            "materialRate", materialRate
                     )
             );
         }
@@ -143,8 +151,34 @@ public class IdleIncomeService {
                 PlayerSaveService.amountOf(updatedSave.materials(), materialId),
                 now,
                 attackPercent,
-                goldPercent
+                goldPercent,
+                materialRate
         );
+    }
+
+    /** Moves to another hunting ground: settles the time so far in the old one first. */
+    @Transactional
+    public IdleClaimResult selectRegion(String userId, int region) {
+        huntingGroundService.ground(region);
+        if (!huntingGroundService.unlocked(userId, region)) {
+            throw new IllegalArgumentException("hunting ground is locked: " + region);
+        }
+        IdleClaimResult settled = claim(userId);
+        IdleIncomeStateEntity state = idleIncomeStateRepository.findById(userId).orElseThrow();
+        state.setRegion(region);
+        idleIncomeStateRepository.save(state);
+        return settled;
+    }
+
+    /** The hunting grounds with this player's unlocks and the equipped sword's material speed in each. */
+    public java.util.List<HuntingGroundService.GroundStatus> grounds(String userId) {
+        PlayerSaveData save = playerSaveService.getOrCreate(userId);
+        var sword = save.require(save.equippedInstanceId());
+        WeaponDefinition weapon = weaponCatalogService.findById(sword.weaponId());
+        double attackPercent = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "attack_percent");
+        double harvest = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "material_drop_percent");
+        long attack = (long) Math.floor(weapon.attackPower() * (100.0 + attackPercent) / 100.0);
+        return huntingGroundService.status(userId, weapon.id(), attack, harvest);
     }
 
     private long elapsedSeconds(Instant lastClaimedAt, Instant now) {
@@ -171,7 +205,9 @@ public class IdleIncomeService {
             Instant lastClaimedAt,
             // The equipped sword's 예기 (attack %) and 재물운 (idle gold %) options.
             double attackPercent,
-            double goldPercent
+            double goldPercent,
+            // material speed here: weakness lineage, 수확, below the recommended attack
+            double materialRate
     ) {
     }
 }

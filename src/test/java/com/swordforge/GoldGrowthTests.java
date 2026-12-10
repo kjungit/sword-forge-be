@@ -76,26 +76,26 @@ class GoldGrowthTests {
     @Test
     void idleClaimDropsTheRegionMaterialAndCarriesTheRemainder() {
         String userId = "gold-idle-material";
-        save(userId, "jade_normal_04", Map.of("gold", 0L), Map.of("jade_normal_01", 1, "jade_normal_04", 1));
+        // 일반 5 meets region 1's recommended attack, so the speed is 1 × (1 + 수확 if the line rolled it)
+        save(userId, "jade_normal_05", Map.of("gold", 0L), Map.of("jade_normal_01", 1, "jade_normal_05", 1));
         idleIncomeStateRepository.save(new IdleIncomeStateEntity(userId, Instant.now().minusSeconds(45)));
 
         IdleIncomeService.IdleClaimResult first = idleIncomeService.claim(userId);
-        // region 1 drops cracked iron pieces, one per 30 s: 45 s → 1, 15 s carried
         Assertions.assertEquals("cracked_iron_piece", first.materialId());
-        Assertions.assertEquals(1, first.materialGained());
-        Assertions.assertEquals(1, first.totalMaterial());
+        double rate = first.materialRate();
+        Assertions.assertTrue(rate >= 1.0, "rate " + rate);
+        long progress = (long) Math.floor(first.strikes() * 1000.0 * rate);
+        Assertions.assertEquals(progress / 30_000, first.materialGained());
 
         var state = idleIncomeStateRepository.findById(userId).orElseThrow();
-        long carried = state.getMaterialProgressSeconds();
-        Assertions.assertTrue(carried >= 15 && carried <= 16, "carried " + carried);
+        Assertions.assertEquals(progress % 30_000, state.getMaterialProgressMilli());
         state.setLastClaimedAt(Instant.now().minusSeconds(20));
         idleIncomeStateRepository.save(state);
 
         IdleIncomeService.IdleClaimResult second = idleIncomeService.claim(userId);
-        // 15 carried + 20 → 1 more, 5 carried
-        Assertions.assertEquals(1, second.materialGained());
-        Assertions.assertEquals(2, second.totalMaterial());
-        Assertions.assertEquals(2L, playerSaveService.getOrCreate(userId).materials().get("cracked_iron_piece"));
+        long next = progress % 30_000 + (long) Math.floor(second.strikes() * 1000.0 * rate);
+        Assertions.assertEquals(next / 30_000, second.materialGained());
+        Assertions.assertEquals(first.materialGained() + second.materialGained(), second.totalMaterial());
     }
 
     @Test
