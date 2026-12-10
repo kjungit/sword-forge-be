@@ -62,6 +62,9 @@ public class MinigameService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.swordforge.application.idle.HuntingGroundService huntingGroundService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.economy.EconomyScaleService economyScaleService;
     private final MinigameSessionRepository sessionRepository;
     private final MinigameRecordRepository recordRepository;
     private final PlayerSaveService playerSaveService;
@@ -244,7 +247,7 @@ public class MinigameService {
             }
             switch (spec.type()) {
                 case "gold_x_enhance_cost" -> {
-                    long gold = (long) Math.floor(enhanceCost * spec.amount());
+                    long gold = economyScaleService.scaleGold((long) Math.floor(enhanceCost * spec.amount()), weapon.id());
                     materials.merge(PlayerSaveService.GOLD_MATERIAL_ID, gold, Long::sum);
                     grants.add(new Grant("material", PlayerSaveService.GOLD_MATERIAL_ID, gold));
                 }

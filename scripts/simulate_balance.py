@@ -43,6 +43,57 @@ MATERIAL_SECONDS = 30   # one region material per this many seconds of idle (ser
 REGION_GROUNDS: Dict[int, Tuple[int, Optional[str]]] = {}
 UNDERPOWERED_FLOOR = 0.25
 FORGE_BONUS = 0.002
+REGION_MATERIAL_BY_REGION: Dict[int, str] = {}
+# economy.json secondsPerEnhanceAnchors -> per-slot gold scale (server EconomyScaleService). Filled in main().
+GOLD_SCALE: Dict[str, float] = {}
+CURRENT = {"slot": "normal_01"}
+
+
+def gold_scale(slot: str) -> float:
+    return GOLD_SCALE.get(slot, 1.0)
+
+
+def interpolate_scales(slot_order: List[str], anchors: Dict[str, float]) -> Dict[str, float]:
+    points = sorted((slot_order.index(s), v) for s, v in anchors.items())
+    out = {}
+    for i, slot in enumerate(slot_order):
+        if i <= points[0][0]:
+            out[slot] = points[0][1]
+            continue
+        if i >= points[-1][0]:
+            out[slot] = points[-1][1]
+            continue
+        for (a, va), (b, vb) in zip(points, points[1:]):
+            if a <= i <= b:
+                out[slot] = va * (vb / va) ** ((i - a) / (b - a))
+                break
+    return out
+# 하루 보상 묶음 (2026-12-11): granted when the simulated clock crosses a day (day 0 included). Filled in main().
+DAILY = {"on": False}
+
+
+def daily_package(day: int, weapon: "Weapon", enhance_costs: Dict[str, int], weapons_by_id: Dict[str, "Weapon"]) -> Counter:
+    """One day of play besides idle, by the server's own rules: minigames (4 games x 3 rewarded plays at the
+    assumed grade), daily missions (+ weekly every 7th day), attendance (7-day cycle) and 3 raids at the
+    strongest boss the sword beats. Gold is the equipped sword's enhance cost x multiplier."""
+    out = Counter()
+    cost = enhance_costs.get(weapon.id, 0)
+    mult = DAILY["minigame_gold"] + DAILY["mission_daily"] + DAILY["attendance"][day % 7]
+    if day % 7 == 0:
+        mult += DAILY["mission_weekly"]
+    out["gold"] += int(cost * mult * gold_scale(weapon.id))
+    out[REGION_MATERIAL_BY_REGION[1]] += DAILY["minigame_material"]
+    # raids: the strongest boss whose reference sword this sword matches; chests ~ 5 per multiple, max 15
+    best = 1
+    for region, (ref_attack, _ref_cost) in DAILY["raid_refs"].items():
+        if weapon.attack_power >= ref_attack:
+            best = max(best, region)
+    ref_attack, ref_cost = DAILY["raid_refs"][best]
+    ratio = weapon.attack_power / ref_attack
+    chests = min(15, 5 * int(ratio)) if ratio >= 1 else max(1, int(5 * ratio))
+    out["gold"] += int(DAILY["raid_entries"] * chests * ref_cost * DAILY["chest_gold"] * gold_scale(weapon.id))
+    out[REGION_MATERIAL_BY_REGION[best]] += DAILY["raid_entries"] * chests * DAILY["chest_material"]
+    return out
 WEAKNESS_MATERIAL_BONUS = 0.3
 
 
@@ -381,7 +432,7 @@ def wait_for_material(material_id: str, amount: int, materials: Counter, attack_
     clock.seconds += seconds
     materials[material_id] += short
     material_sources[material_id] += short
-    gold = seconds * gold_per_strike(attack_power, region)
+    gold = int(seconds * gold_per_strike(attack_power, region) * gold_scale(CURRENT["slot"]))
     materials["gold"] += gold
     material_sources["gold"] += gold
     return True
@@ -560,8 +611,18 @@ def simulate_once(
     repurchases = 0
     evolutions = 0
     cap_resets = 0
+    day = 0
+    next_day_at = 0
 
     while current_weapon_id != target_weapon_id and attempts < max_attempts:
+        CURRENT["slot"] = current_weapon_id
+        while DAILY["on"] and clock.seconds >= next_day_at:
+            package = daily_package(day, weapons_by_id[current_weapon_id], enhance_costs, weapons_by_id)
+            materials = merge_materials(materials, package)
+            material_sources.update(package)
+            material_sources["daily_gold"] += package["gold"]
+            day += 1
+            next_day_at += 86400
         if can_evolve(current_weapon_id, weapon_inventory, materials, evolution_requirements, weapons_by_id):
             requirement = evolution_requirements[current_weapon_id]
             current_weapon_id, weapon_inventory, materials = evolve_weapon(
@@ -624,12 +685,20 @@ def simulate_once(
         shortfall = gold_cost - materials.get("gold", 0)
         if shortfall > 0:
             # Wait on the seal stone: the equipped sword earns attack x region bonus per second (server time).
-            per_second = gold_per_strike(weapon.attack_power, region) * STRIKES_PER_SECOND
+            per_second = gold_per_strike(weapon.attack_power, region) * STRIKES_PER_SECOND * gold_scale(weapon.id)
             if per_second <= 0:
                 break
-            seconds = -(-shortfall // per_second)
+            seconds = math.ceil(shortfall / per_second)
+            if DAILY["on"] and clock.seconds + seconds > next_day_at:
+                # wait until the next day's package only, then look again
+                seconds = next_day_at - clock.seconds
+                clock.seconds += seconds
+                earned = int(seconds * per_second)
+                materials["gold"] += earned
+                material_sources["gold"] += earned
+                continue
             clock.seconds += seconds
-            earned = seconds * per_second
+            earned = math.ceil(seconds * per_second)
             materials["gold"] += earned
             material_sources["gold"] += earned
         material_cost = ENHANCE_MATERIAL_COSTS.get(current_weapon_id, {})
@@ -813,12 +882,39 @@ def main() -> None:
     parser.add_argument("--material-seconds", type=int, default=30,
                         help="idle seconds per region material")
     parser.add_argument("--region", type=int, default=1, help="seal stone region for idle gold (bonus +10%% per region from 2)")
+    parser.add_argument("--no-daily", action="store_true", help="idle only: no minigames, missions, attendance or raids")
+    parser.add_argument("--minigame-grade", default="B", help="assumed minigame grade (S, A, B, C)")
+    for anchor in ("rare_01", "epic_01", "legendary_01", "legendary_04"):
+        parser.add_argument(f"--anchor-{anchor}", type=float, default=None, help=f"override economy.json gold scale at {anchor}")
     args = parser.parse_args()
     MATERIAL_SECONDS = args.material_seconds
     global UNDERPOWERED_FLOOR, WEAKNESS_MATERIAL_BONUS
     grounds = json.loads((ROOT / "src/main/resources/data/hunting_grounds.json").read_text(encoding="utf-8"))
     raids = json.loads((ROOT / "src/main/resources/data/raids.json").read_text(encoding="utf-8"))
     UNDERPOWERED_FLOOR = grounds["underpoweredFloor"]
+    minigames = json.loads((ROOT / "src/main/resources/data/minigames.json").read_text(encoding="utf-8"))
+    missions = json.loads((ROOT / "src/main/resources/data/missions.json").read_text(encoding="utf-8"))
+    plays = minigames["dailyRewards"]
+    mg_gold = 0.0
+    mg_material = 0
+    for game in minigames["games"]:
+        for reward in game["rewards"].get(args.minigame_grade, []):
+            share = reward.get("chance", 1.0) * plays
+            if reward["type"] == "gold_x_enhance_cost":
+                mg_gold += reward["amount"] * share
+            elif reward["type"] == "material_region":
+                mg_material += int(reward["amount"] * share)
+    DAILY.update({
+        "on": not args.no_daily,
+        "minigame_gold": mg_gold,
+        "minigame_material": mg_material,
+        "mission_daily": sum(m["reward"]["goldCostMultiplier"] for m in missions["daily"]) + missions["dailyAll"]["goldCostMultiplier"],
+        "mission_weekly": sum(m["reward"]["goldCostMultiplier"] for m in missions["weekly"]) + missions["weeklyAll"]["goldCostMultiplier"],
+        "attendance": [a["goldCostMultiplier"] for a in missions["attendance"]],
+        "raid_entries": raids["dailyEntries"],
+        "chest_gold": raids["bosses"][0]["chest"]["goldCostMultiplier"],
+        "chest_material": next(iter(raids["bosses"][0]["chest"]["materials"].values())),
+    })
     WEAKNESS_MATERIAL_BONUS = grounds["weaknessMaterialBonus"]
 
     weapons = load_weapons()
@@ -833,6 +929,22 @@ def main() -> None:
     ref_by_region = {b["region"]: b["refSlot"] for b in raids["bosses"]}
     for g in grounds["grounds"]:
         REGION_GROUNDS[g["region"]] = (weapons_by_id[ref_by_region[g["region"]]].attack_power, g["weakness"])
+        REGION_MATERIAL_BY_REGION[g["region"]] = g["materialId"]
+    anchors = json.loads((ROOT / "src/main/resources/data/economy.json").read_text(encoding="utf-8"))["secondsPerEnhanceAnchors"]
+    for key, value in list(vars(args).items()):
+        if key.startswith("anchor_") and value is not None:
+            anchors[key[len("anchor_"):]] = value
+    anchors = {k: v for k, v in anchors.items() if v > 0}
+    slot_order = [w.id for w in weapons]
+    seconds = interpolate_scales(slot_order, anchors)
+    first = min(slot_order.index(s) for s in anchors)
+    for i, slot in enumerate(slot_order):
+        attack = weapons_by_id[slot].attack_power
+        cost = enhance_costs.get(slot, 0)
+        # before the first anchor the plan/08 pace stays (scale 1); after: cost / (attack x target seconds), max 1
+        GOLD_SCALE[slot] = 1.0 if i < first or cost <= 0 else min(1.0, cost / (attack * seconds[slot]))
+    DAILY["raid_slots"] = dict(ref_by_region)
+    DAILY["raid_refs"] = {r: (weapons_by_id[slot].attack_power, enhance_costs.get(slot, 0)) for r, slot in ref_by_region.items()}
     sale_prices = calculate_sale_prices(weapons, weapons_by_id, configured_sale_prices, enhance_costs)
 
     targets = [

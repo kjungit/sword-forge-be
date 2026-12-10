@@ -43,6 +43,7 @@ class RaidTests {
     @Autowired private PlayerSaveService playerSaveService;
     @Autowired private WeaponStorageService weaponStorageService;
     @Autowired private MockMvc mockMvc;
+    @Autowired private com.swordforge.application.economy.EconomyScaleService economyScaleService;
 
     @BeforeEach
     void resetClock() {
@@ -93,7 +94,9 @@ class RaidTests {
         PlayerSaveData save = playerSaveService.getOrCreate(u);
         Assertions.assertEquals(finish.firstClearReward().items().get("basic_protection_ticket"),
                 save.specialItems().get("basic_protection_ticket"));
-        long expected = (long) Math.floor(1600 * 0.1 * (1 + 0.1 * (finish.finalStage() - 1))) * 15 * (finish.weekly() ? 2 : 1);
+        // chest gold: the reference sword's cost × 0.1 × stage, at the player's sword's economy scale (economy.json)
+        long perChest = economyScaleService.scaleGold((long) Math.floor(1600 * 0.1 * (1 + 0.1 * (finish.finalStage() - 1))), "jade_rare_06");
+        long expected = perChest * 15 * (finish.weekly() ? 2 : 1);
         Assertions.assertEquals(expected, finish.chestReward().materials().get("gold"));
 
         // the next boss opened; the next battle starts past the cleared stages

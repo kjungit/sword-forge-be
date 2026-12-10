@@ -54,6 +54,9 @@ public class CodexService {
     private final Clock clock;
     private CodexRewards rewards;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.economy.EconomyScaleService economyScaleService;
+
     public CodexService(CodexEntryRepository entryRepository, CodexMilestoneRepository milestoneRepository,
                         PlayerSaveService playerSaveService, WeaponCatalogService weaponCatalogService,
                         FormService formService, EnhanceCostService enhanceCostService,
@@ -210,7 +213,7 @@ public class CodexService {
             } catch (IllegalArgumentException ex) {
                 cost = 0;
             }
-            gold = (long) Math.floor(cost * reward.goldCostMultiplier());
+            gold = economyScaleService.scaleGold((long) Math.floor(cost * reward.goldCostMultiplier()), weaponId);
         }
         return new Reward(gold, reward.items());
     }

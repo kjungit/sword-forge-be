@@ -70,6 +70,9 @@ public class RaidService {
     private final SecureRandom random = new SecureRandom();
     private RaidCatalog catalog;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.economy.EconomyScaleService economyScaleService;
+
     public RaidService(ObjectMapper objectMapper, RaidSessionRepository sessionRepository, RaidRecordRepository recordRepository,
                        RaidEntryRepository entryRepository, PlayerSaveService playerSaveService,
                        WeaponCatalogService weaponCatalogService, OptionCatalogService optionCatalogService,
@@ -197,14 +200,14 @@ public class RaidService {
         boolean weekly = boss.id().equals(minigameService.weeklyBoss(now));
         int multiplier = weekly ? catalog.weeklyMultiplier() : 1;
 
-        Reward reward = chestReward(boss, outcome.finalStage(), chests, multiplier);
+        Reward reward = chestReward(boss, outcome.finalStage(), chests, multiplier, stats.weaponId());
         RaidRecordEntity record = record(userId, boss.id());
         Reward firstClear = Reward.EMPTY;
         List<Integer> firstCleared = new ArrayList<>();
         for (int stage : outcome.cleared()) {
             if (stage > record.getHighestCleared()) {
                 firstCleared.add(stage);
-                firstClear = firstClear.plus(firstClearReward(boss, stage));
+                firstClear = firstClear.plus(firstClearReward(boss, stage, stats.weaponId()));
             }
         }
         if (!outcome.cleared().isEmpty()) {
@@ -233,7 +236,9 @@ public class RaidService {
         }
         useEntry(userId);
         boolean weekly = boss.id().equals(minigameService.weeklyBoss(clock.instant()));
-        Reward reward = chestReward(boss, record.getBestStage(), record.getBestChests(), weekly ? catalog.weeklyMultiplier() : 1);
+        PlayerSaveData sweeper = playerSaveService.getOrCreate(userId);
+        Reward reward = chestReward(boss, record.getBestStage(), record.getBestChests(), weekly ? catalog.weeklyMultiplier() : 1,
+                sweeper.currentWeaponId());
         PlayerSaveData updated = grant(userId, "raid_sweep_" + boss.id(), bossId, reward);
         return new Sweep(bossId, record.getBestStage(), record.getBestChests(), weekly, reward,
                 playerSaveService.goldOf(updated.materials()), entriesLeft(userId));
@@ -293,17 +298,19 @@ public class RaidService {
         return 1 + catalog.chestStageScale() * (stage - 1);
     }
 
-    private long chestGold(RaidCatalog.Boss boss, int stage) {
-        long cost = enhanceCostService.findCost(WeaponIds.of(WeaponIds.DEFAULT_LINEAGE, boss.refSlot()));
-        return (long) Math.floor(cost * boss.chest().goldCostMultiplier() * scale(stage));
+    /** Chest gold: the boss's reference sword cost × multiplier × stage, at the player's sword's economy scale. */
+    private long chestGold(RaidCatalog.Boss boss, int stage, String weaponId) {
+        String ref = WeaponIds.of(WeaponIds.DEFAULT_LINEAGE, boss.refSlot());
+        long cost = enhanceCostService.findCost(ref);
+        return economyScaleService.scaleGold((long) Math.floor(cost * boss.chest().goldCostMultiplier() * scale(stage)), weaponId);
     }
 
-    Reward chestReward(RaidCatalog.Boss boss, int stage, int chests, int multiplier) {
+    Reward chestReward(RaidCatalog.Boss boss, int stage, int chests, int multiplier, String weaponId) {
         if (chests <= 0) {
             return Reward.EMPTY;
         }
         Map<String, Long> materials = new LinkedHashMap<>();
-        materials.put(PlayerSaveService.GOLD_MATERIAL_ID, chestGold(boss, stage) * chests * multiplier);
+        materials.put(PlayerSaveService.GOLD_MATERIAL_ID, chestGold(boss, stage, weaponId) * chests * multiplier);
         boss.chest().materials().forEach((id, amount) ->
                 materials.merge(id, Math.round(amount * scale(stage)) * chests * multiplier, Long::sum));
         Map<String, Integer> items = new LinkedHashMap<>();
@@ -317,7 +324,7 @@ public class RaidService {
         return split(materials, items);
     }
 
-    private Reward firstClearReward(RaidCatalog.Boss boss, int stage) {
+    private Reward firstClearReward(RaidCatalog.Boss boss, int stage, String weaponId) {
         if (stage == 1) {
             return split(Map.of(), boss.firstClearRewards().items());
         }
@@ -325,7 +332,7 @@ public class RaidService {
             return split(Map.of(), boss.milestoneRewards().items());
         }
         return new Reward(Map.of(PlayerSaveService.GOLD_MATERIAL_ID,
-                (long) Math.floor(chestGold(boss, stage) * catalog.plainFirstClearChestGold())), Map.of());
+                (long) Math.floor(chestGold(boss, stage, weaponId) * catalog.plainFirstClearChestGold())), Map.of());
     }
 
     /** Item ids that are materials (진화 고정석, 흑옥 심장) go to materials. */

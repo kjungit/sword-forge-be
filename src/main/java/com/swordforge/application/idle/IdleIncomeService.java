@@ -46,6 +46,9 @@ public class IdleIncomeService {
     private HuntingGroundService huntingGroundService;
 
     @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.economy.EconomyScaleService economyScaleService;
+
+    @org.springframework.beans.factory.annotation.Autowired
     private com.swordforge.application.forge.FacilityService facilityService;
 
     public IdleIncomeService(
@@ -105,7 +108,9 @@ public class IdleIncomeService {
                 + facilityService.idlePercent(userId);   // 영천 담금질통
         long attack = (long) Math.floor(weapon.attackPower() * (100.0 + attackPercent) / 100.0);
         long damage = strikes <= 0 ? 0L : Math.multiplyExact(attack, strikes);
-        long goldGained = goldWithOptions(weapon.attackPower(), region, strikes, attackPercent, goldPercent);
+        // the economy scale of this sword (economy.json): time to the next enhance grows with the sword
+        long goldGained = economyScaleService.scaleGold(
+                goldWithOptions(weapon.attackPower(), region, strikes, attackPercent, goldPercent), weapon.id());
         String materialId = huntingGroundService.ground(region).materialId();
         double harvest = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "material_drop_percent");
         double materialRate = huntingGroundService.materialRate(region, weapon.id(), attack, harvest)

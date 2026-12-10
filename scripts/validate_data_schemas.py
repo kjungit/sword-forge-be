@@ -30,6 +30,7 @@ SCHEMAS = {
     "hunting_grounds.json": "hunting_grounds.schema.json",
     "facilities.json": "facilities.schema.json",
     "missions.json": "missions.schema.json",
+    "economy.json": "economy.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -360,6 +361,7 @@ def cross_validate() -> list[str]:
     errors.extend(validate_hunting_grounds())
     errors.extend(validate_facilities())
     errors.extend(validate_missions())
+    errors.extend(validate_economy())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -658,6 +660,20 @@ def validate_missions() -> list:
         for item in reward["items"]:
             if item not in items:
                 errors.append(f"missions.json: unknown reward item {item}")
+    return errors
+
+
+def validate_economy() -> list:
+    """data/economy.json: anchors are slots and the target seconds never fall along the slots."""
+    errors = []
+    anchors = load_json(DATA_DIR / "economy.json")["secondsPerEnhanceAnchors"]
+    order = [w["id"] for w in load_json(DATA_DIR / "weapons.json")]
+    for slot in anchors:
+        if slot not in order:
+            errors.append(f"economy.json: anchor {slot} is not a slot")
+    values = [anchors[s] for s in sorted(anchors, key=lambda s: order.index(s) if s in order else 0)]
+    if any(b < a for a, b in zip(values, values[1:])):
+        errors.append(f"economy.json: seconds per enhance must not fall along the slots: {values}")
     return errors
 
 

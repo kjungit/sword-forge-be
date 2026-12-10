@@ -56,6 +56,9 @@ public class MissionService {
     private final Clock clock;
     private Catalog catalog;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.economy.EconomyScaleService economyScaleService;
+
     public MissionService(ObjectMapper objectMapper, MissionClaimRepository claimRepository, AttendanceRepository attendanceRepository,
                           EnhanceAttemptRepository enhanceAttemptRepository, RaidSessionRepository raidSessionRepository,
                           MinigameSessionRepository minigameSessionRepository, EconomyTransactionLogRepository economyRepository,
@@ -207,9 +210,10 @@ public class MissionService {
         }
     }
 
+    /** The equipped sword's enhance cost × its economy scale: the gold unit of mission rewards. */
     private long enhanceCost(PlayerSaveData save) {
         try {
-            return enhanceCostService.findCost(save.currentWeaponId());
+            return economyScaleService.scaleGold(enhanceCostService.findCost(save.currentWeaponId()), save.currentWeaponId());
         } catch (IllegalArgumentException ex) {
             return 0L;
         }
