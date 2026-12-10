@@ -42,6 +42,9 @@ public class OptionService {
     private final EconomyLogService economyLogService;
     private final SecureRandom random = new SecureRandom();
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.forge.FacilityService facilityService;
+
     public OptionService(
             PlayerSaveService playerSaveService,
             WeaponStorageService weaponStorageService,
@@ -55,6 +58,16 @@ public class OptionService {
     }
 
     /** Refine scroll, material and chance for the next level of one line. */
+    /** The quote with this player's 천근 모루 added to the chance. */
+    public RefineQuote quote(String userId, String weaponId, int level) {
+        RefineQuote q = quote(weaponId, level);
+        if (q == null) {
+            return null;
+        }
+        return new RefineQuote(q.levelBefore(), q.levelAfter(), Math.min(1.0, q.successRate() + facilityService.refineBonus(userId)),
+                q.scrollId(), q.materialId(), q.materialAmount(), q.dropsOnFail());
+    }
+
     public RefineQuote quote(String weaponId, int level) {
         SwordOptionCatalog catalog = optionCatalogService.catalog();
         if (level >= catalog.maxLevel()) {
@@ -76,7 +89,7 @@ public class OptionService {
             List<Map<String, Object>> lines = copy(sword.options());
             Map<String, Object> target = lineAt(lines, line);
             int level = OptionCatalogService.levelOf(target);
-            RefineQuote quote = quote(sword.weaponId(), level);
+            RefineQuote quote = quote(userId, sword.weaponId(), level);
             if (quote == null) {
                 throw new IllegalArgumentException("option line is already at the max level");
             }

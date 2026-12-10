@@ -55,7 +55,7 @@ public class OptionApiController {
     @GetMapping("/sword")
     public ApiResponse<SwordOptions> sword(@RequestParam String userId, @RequestParam long instanceId) {
         requestUserGuard.requireSelfOrAdmin(userId);
-        return ApiResponse.ok(view(playerSaveService.getOrCreate(userId).require(instanceId)));
+        return ApiResponse.ok(view(userId, playerSaveService.getOrCreate(userId).require(instanceId)));
     }
 
     @PostMapping("/refine")
@@ -63,26 +63,26 @@ public class OptionApiController {
         requestUserGuard.requireSelfOrAdmin(request.userId());
         OptionService.RefineResult r = optionService.refine(request.userId(), request.instanceId(), request.line(), null);
         return ApiResponse.ok(new RefineResponse(r.success(), r.line(), r.optionId(), r.levelBefore(), r.levelAfter(),
-                r.successRate(), view(r.sword())));
+                r.successRate(), view(request.userId(), r.sword())));
     }
 
     @PostMapping("/reroll")
     public ApiResponse<SwordOptions> reroll(@Valid @RequestBody OptionSwordRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
-        return ApiResponse.ok(view(optionService.reroll(request.userId(), request.instanceId()).sword()));
+        return ApiResponse.ok(view(request.userId(), optionService.reroll(request.userId(), request.instanceId()).sword()));
     }
 
     @PostMapping("/lock")
     public ApiResponse<SwordOptions> lock(@Valid @RequestBody OptionLockRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
-        return ApiResponse.ok(view(optionService.lock(request.userId(), request.instanceId(), request.line(),
+        return ApiResponse.ok(view(request.userId(), optionService.lock(request.userId(), request.instanceId(), request.line(),
                 request.locked()).sword()));
     }
 
     @PostMapping("/awaken")
     public ApiResponse<SwordOptions> awaken(@Valid @RequestBody OptionSwordRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
-        return ApiResponse.ok(view(optionService.awaken(request.userId(), request.instanceId()).sword()));
+        return ApiResponse.ok(view(request.userId(), optionService.awaken(request.userId(), request.instanceId()).sword()));
     }
 
     /** 검혼 정수 the player holds (value shown for the grade it came from). */
@@ -96,17 +96,17 @@ public class OptionApiController {
     @PostMapping("/graft")
     public ApiResponse<SwordOptions> graft(@Valid @RequestBody com.swordforge.web.dto.EssenceGraftRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
-        return ApiResponse.ok(view(essenceService.graft(request.userId(), request.essenceId(), request.instanceId(),
+        return ApiResponse.ok(view(request.userId(), essenceService.graft(request.userId(), request.essenceId(), request.instanceId(),
                 request.line()).sword()));
     }
 
-    private SwordOptions view(WeaponInstance sword) {
+    private SwordOptions view(String userId, WeaponInstance sword) {
         Grade grade = Grade.from(WeaponIds.slotOf(sword.weaponId()).split("_")[0]);
         List<Line> lines = new ArrayList<>();
         for (Map<String, Object> line : sword.options()) {
             SwordOptionCatalog.Definition definition = optionCatalogService.find(OptionCatalogService.idOf(line));
             int level = OptionCatalogService.levelOf(line);
-            OptionService.RefineQuote next = optionService.quote(sword.weaponId(), level);
+            OptionService.RefineQuote next = optionService.quote(userId, sword.weaponId(), level);
             Map<String, Object> nextLevel = Map.of(OptionCatalogService.LEVEL, level + 1,
                     OptionCatalogService.ROLL, OptionCatalogService.rollOf(line), OptionCatalogService.ID, definition.id());
             lines.add(new Line(definition.id(), definition.nameKo(), definition.effect(), definition.unit(),

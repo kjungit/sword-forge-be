@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "facilities.schema.json",
+  "title": "ForgeFacilities",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "maxLevel",
+    "upgradeCost",
+    "facilities"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "maxLevel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "upgradeCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goldBase",
+        "goldGrowth",
+        "materialBase",
+        "materialPerLevel",
+        "materialByBand"
+      ],
+      "properties": {
+        "goldBase": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "goldGrowth": {
+          "type": "number",
+          "minimum": 1
+        },
+        "materialBase": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "materialPerLevel": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "materialByBand": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "facilities": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "nameKo",
+          "effect",
+          "perLevel",
+          "unit",
+          "unlockBossId"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "furnace",
+              "anvil",
+              "quench_tank",
+              "soul_altar"
+            ]
+          },
+          "nameKo": {
+            "type": "string"
+          },
+          "effect": {
+            "enum": [
+              "enhance_success_points",
+              "option_refine_points",
+              "idle_income_percent",
+              "essence_drop_points"
+            ]
+          },
+          "perLevel": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unlockBossId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

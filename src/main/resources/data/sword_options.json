@@ -68,7 +68,7 @@
     }
   },
   "essence": {
-    "dropChance": 0.3,
+    "dropChance": 0.2,
     "soulKeeperItemId": "soul_keeper_charm",
     "graftItemId": "essence_graft_scroll",
     "essenceItemId": "sword_soul_essence"

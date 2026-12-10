@@ -37,6 +37,9 @@ public class EssenceService {
     private final EconomyLogService economyLogService;
     private final Clock clock;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.forge.FacilityService facilityService;
+
     public EssenceService(SwordEssenceRepository repository, PlayerSaveService playerSaveService,
                           WeaponStorageService weaponStorageService, OptionCatalogService optionCatalogService,
                           EconomyLogService economyLogService, Clock clock) {
@@ -69,7 +72,7 @@ public class EssenceService {
         List<Map<String, Object>> kept;
         if (useSoulKeeper) {
             kept = lines;
-        } else if (roll < rules().dropChance()) {
+        } else if (roll < rules().dropChance() + facilityService.essenceBonus(userId)) {
             kept = List.of(lines.get(Math.min(lines.size() - 1, (int) Math.floor(pick * lines.size()))));
         } else {
             return List.of();

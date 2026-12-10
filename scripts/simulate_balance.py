@@ -42,6 +42,7 @@ MATERIAL_SECONDS = 30   # one region material per this many seconds of idle (ser
 # 사냥터 (hunting_grounds.json, 2026-12-10): region -> (recommended attack, weakness lineage). Filled in main().
 REGION_GROUNDS: Dict[int, Tuple[int, Optional[str]]] = {}
 UNDERPOWERED_FLOOR = 0.25
+FORGE_BONUS = 0.002
 WEAKNESS_MATERIAL_BONUS = 0.3
 
 
@@ -644,7 +645,8 @@ def simulate_once(
         materials = spend(materials, {"gold": gold_cost, **material_cost})
         material_sinks.update({"gold": gold_cost, **material_cost})
         pity_bonus = min(0.20, pity_stacks[weapon.grade] * 0.02)
-        success_threshold = min(1.0, success_rate + pity_bonus)
+        # 흑옥로 Lv 1 (facilities.json: 0.2%p per level; the simulator does not buy upgrades)
+        success_threshold = min(1.0, success_rate + pity_bonus + FORGE_BONUS)
         attempts += 1
         roll = random.random()
         if roll < success_threshold:

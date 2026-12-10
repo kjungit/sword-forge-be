@@ -34,6 +34,9 @@ public class EnhanceService {
     private final com.swordforge.application.option.EssenceService essenceService;
     private final com.swordforge.application.form.FormService formService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.forge.FacilityService facilityService;
+
     private static final double PITY_STACK_RATE_BONUS = 0.02;
     private static final double MAX_PITY_RATE_BONUS = 0.20;
 
@@ -120,9 +123,10 @@ public class EnhanceService {
         boolean effectiveProtection = enhancementAvailable && useProtection && protectionApplicable;
         SpecialItemDefinition rateBoostItem = resolveRateBoostItem(weapon, rateBoostItemId);
         double rateBoostBonus = rateBoostBonus(rateBoostItem);
-        // Protection only prevents destruction; it does not change the success rate.
+        // Protection only prevents destruction; it does not change the success rate. 흑옥로 adds its level.
+        double forgeBonus = facilityService.enhanceBonus(userId);
         double adjustedSuccessRate = enhancementAvailable
-                ? Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus)
+                ? Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus + forgeBonus)
                 : 0.0;
         double supportBonus = 0.0;
         if (save != null && enhancementAvailable && supportInstanceIds != null && !supportInstanceIds.isEmpty()) {
@@ -144,9 +148,9 @@ public class EnhanceService {
                 ? List.of(
                         new RateComponent("base", table.successRate()),
                         new RateComponent("pity", pityBonus),
-                        new RateComponent("forge", 0.0), // forge facility levels are not implemented yet
+                        new RateComponent("forge", forgeBonus),
                         new RateComponent("boost", rateBoostBonus),
-                        new RateComponent("support", adjustedSuccessRate - Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus)))
+                        new RateComponent("support", adjustedSuccessRate - Math.min(1.0, table.successRate() + pityBonus + rateBoostBonus + forgeBonus)))
                 : List.of();
         return new EnhancePreview(
                 weapon.id(),
@@ -242,7 +246,7 @@ public class EnhanceService {
         SpecialItemDefinition rateBoostItem = resolveRateBoostItem(weapon, rateBoostItemId);
         String protectionItemId = protectionItemIdFor(weapon.grade());
         boolean effectiveProtection = useProtection && protectionItemId != null;
-        double rateBonus = pityBonus;
+        double rateBonus = pityBonus + facilityService.enhanceBonus(userId);
         if (rateBoostItem != null) {
             rateBonus += rateBoostBonus(rateBoostItem);
         }

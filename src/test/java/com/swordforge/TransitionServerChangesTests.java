@@ -183,8 +183,8 @@ class TransitionServerChangesTests {
                 userId, "jade_rare_01", false, null,
                 List.of(idOf(userId, "jade_rare_06"), idOf(userId, "jade_normal_10")), 0.99);
 
-        // base 0.82 + 2 support swords x 2%p (same grade and one grade lower both count)
-        Assertions.assertEquals(0.86, result.successThreshold(), 0.0001);
+        // base 0.82 + 흑옥로 Lv 1 0.2%p + 2 support swords x 2%p (same grade and one grade lower both count)
+        Assertions.assertEquals(0.862, result.successThreshold(), 0.0001);
         Assertions.assertEquals(0.04, result.supportBonus(), 0.0001);
         Map<String, Integer> inventory = playerSaveService.getOrCreate(userId).weaponInventory();
         Assertions.assertFalse(inventory.containsKey("jade_rare_06"));
@@ -201,7 +201,7 @@ class TransitionServerChangesTests {
         EnhanceService.EnhancePreview preview =
                 enhanceService.preview(userId, "jade_rare_01", false, null, rare08.subList(0, 3));
         Assertions.assertEquals(0.06, preview.supportBonus(), 0.0001);
-        Assertions.assertEquals(0.88, preview.adjustedSuccessRate(), 0.0001);
+        Assertions.assertEquals(0.882, preview.adjustedSuccessRate(), 0.0001);   // 0.82 + 흑옥로 Lv 1 + 6%p
 
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> enhanceService.preview(userId, "jade_rare_01", false, null, rare08));

@@ -28,6 +28,7 @@ SCHEMAS = {
     "codex.json": "codex.schema.json",
     "raids.json": "raids.schema.json",
     "hunting_grounds.json": "hunting_grounds.schema.json",
+    "facilities.json": "facilities.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -356,6 +357,7 @@ def cross_validate() -> list[str]:
     errors.extend(validate_codex())
     errors.extend(validate_raids())
     errors.extend(validate_hunting_grounds())
+    errors.extend(validate_facilities())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -623,6 +625,21 @@ def validate_hunting_grounds() -> list:
             errors.append(f"hunting_grounds.json: region {g['region']} material {g['materialId']} unknown")
     if [g["region"] for g in data["grounds"]] != list(range(1, 9)):
         errors.append("hunting_grounds.json: regions must be 1..8 in order")
+    return errors
+
+
+def validate_facilities() -> list:
+    """data/facilities.json: unlock bosses exist, band materials exist."""
+    errors = []
+    data = load_json(DATA_DIR / "facilities.json")
+    bosses = {b["id"] for b in load_json(DATA_DIR / "raids.json")["bosses"]}
+    materials = {m["id"] for m in load_json(DATA_DIR / "materials.json")}
+    for f in data["facilities"]:
+        if f["unlockBossId"] is not None and f["unlockBossId"] not in bosses:
+            errors.append(f"facilities.json: {f['id']} unlock boss {f['unlockBossId']} unknown")
+    for m in data["upgradeCost"]["materialByBand"]:
+        if m not in materials:
+            errors.append(f"facilities.json: band material {m} unknown")
     return errors
 
 
