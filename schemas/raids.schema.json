@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "raids.schema.json",
+  "title": "RaidCatalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dailyEntries",
+    "battleSeconds",
+    "hitsPerSecond",
+    "hpPerRefAttack",
+    "stageHpGrowth",
+    "critChance",
+    "critDamage",
+    "weaknessBonus",
+    "weakPointEverySeconds",
+    "weakPointWindowMs",
+    "chestThresholds",
+    "chestsPerKill",
+    "maxChests",
+    "chestStageScale",
+    "weeklyMultiplier",
+    "milestoneEvery",
+    "plainFirstClearChestGold",
+    "sessionMinutes",
+    "bosses"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "dailyEntries": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "battleSeconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "hitsPerSecond": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "hpPerRefAttack": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "weakPointEverySeconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "weakPointWindowMs": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "chestsPerKill": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "maxChests": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "weeklyMultiplier": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "milestoneEvery": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sessionMinutes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "stageHpGrowth": {
+      "type": "number",
+      "minimum": 0
+    },
+    "critChance": {
+      "type": "number",
+      "minimum": 0
+    },
+    "critDamage": {
+      "type": "number",
+      "minimum": 0
+    },
+    "weaknessBonus": {
+      "type": "number",
+      "minimum": 0
+    },
+    "chestStageScale": {
+      "type": "number",
+      "minimum": 0
+    },
+    "plainFirstClearChestGold": {
+      "type": "number",
+      "minimum": 0
+    },
+    "chestThresholds": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1
+      },
+      "minItems": 1
+    },
+    "bosses": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "nameKo",
+          "titleKo",
+          "region",
+          "refSlot",
+          "weakness",
+          "chest",
+          "firstClearRewards",
+          "milestoneRewards"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nameKo": {
+            "type": "string"
+          },
+          "titleKo": {
+            "type": "string"
+          },
+          "region": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "refSlot": {
+            "type": "string"
+          },
+          "weakness": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "chest": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "goldCostMultiplier",
+              "materials",
+              "itemChances"
+            ],
+            "properties": {
+              "goldCostMultiplier": {
+                "type": "number",
+                "minimum": 0
+              },
+              "materials": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "itemChances": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          },
+          "firstClearRewards": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "milestoneRewards": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

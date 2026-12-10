@@ -26,6 +26,7 @@ SCHEMAS = {
     "sword_options.json": "sword_options.schema.json",
     "forms.json": "forms.schema.json",
     "codex.json": "codex.schema.json",
+    "raids.json": "raids.schema.json",
 }
 
 KNOWN_MATERIAL_IDS = {
@@ -352,6 +353,7 @@ def cross_validate() -> list[str]:
     errors.extend(validate_sword_options())
     errors.extend(validate_forms())
     errors.extend(validate_codex())
+    errors.extend(validate_raids())
     errors.extend(validate_minigames())
 
     materials = load_json(DATA_DIR / "materials.json")
@@ -574,6 +576,34 @@ def validate_codex() -> list:
     percents = [m["percent"] for m in data["lineageMilestones"]]
     if percents != sorted(set(percents)):
         errors.append(f"codex.json: milestone percents must rise: {percents}")
+    return errors
+
+
+def validate_raids() -> list:
+    """data/raids.json: 8 bosses in region order, ref slots exist, reward ids exist, seeds match lineages."""
+    errors = []
+    data = load_json(DATA_DIR / "raids.json")
+    slots = {w["id"] for w in load_json(DATA_DIR / "weapons.json")}
+    slots |= {w.split("_", 1)[1] for w in slots if w.count("_") == 2}
+    items = {i["id"] for i in load_json(DATA_DIR / "special_items.json")}
+    materials = {m["id"] for m in load_json(DATA_DIR / "materials.json")}
+    lineages = {l["id"] for l in load_json(DATA_DIR / "lineages.json")}
+    regions = [b["region"] for b in data["bosses"]]
+    if regions != list(range(1, 9)):
+        errors.append(f"raids.json: bosses must be regions 1..8 in order, got {regions}")
+    for b in data["bosses"]:
+        if b["refSlot"] not in slots:
+            errors.append(f"raids.json: {b['id']} refSlot {b['refSlot']} is not a weapon slot")
+        for lineage in [b["weakness"]] + b.get("phases", []):
+            if lineage is not None and lineage not in lineages:
+                errors.append(f"raids.json: {b['id']} names unknown lineage {lineage}")
+        for m in b["chest"]["materials"]:
+            if m not in materials:
+                errors.append(f"raids.json: {b['id']} chest material {m} unknown")
+        reward_ids = list(b["chest"]["itemChances"]) + list(b["firstClearRewards"]["items"]) + list(b["milestoneRewards"]["items"])
+        for i in reward_ids:
+            if i not in items and i not in materials:
+                errors.append(f"raids.json: {b['id']} reward {i} unknown")
     return errors
 
 

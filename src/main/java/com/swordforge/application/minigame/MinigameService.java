@@ -303,7 +303,7 @@ public class MinigameService {
     }
 
     /** This week's raid boss (weeks start Monday 05:00 KST). */
-    String weeklyBoss(Instant now) {
+    public String weeklyBoss(Instant now) {
         long mondayWeeks = Math.floorDiv(dayOf(now).toEpochDay() + 3, 7);   // 1970-01-01 was a Thursday
         return RAID_BOSSES.get((int) Math.floorMod(mondayWeeks, RAID_BOSSES.size()));
     }

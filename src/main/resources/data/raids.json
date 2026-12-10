@@ -1,0 +1,267 @@
+{
+  "_comment": "plan/04 레이드 (draft). stage HP = refSlot attack x hpPerRefAttack x (1+stageHpGrowth)^(stage-1).",
+  "dailyEntries": 3,
+  "battleSeconds": 30,
+  "hitsPerSecond": 1,
+  "hpPerRefAttack": 30,
+  "stageHpGrowth": 0.15,
+  "critChance": 0.05,
+  "critDamage": 1.5,
+  "weaknessBonus": 0.3,
+  "weakPointEverySeconds": 5,
+  "weakPointWindowMs": 1000,
+  "chestThresholds": [
+    0.1,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "chestsPerKill": 5,
+  "maxChests": 15,
+  "chestStageScale": 0.1,
+  "weeklyMultiplier": 2,
+  "milestoneEvery": 5,
+  "plainFirstClearChestGold": 3,
+  "sessionMinutes": 10,
+  "bosses": [
+    {
+      "id": "stonehead",
+      "nameKo": "석두",
+      "titleKo": "채석장 감독관",
+      "region": 1,
+      "refSlot": "normal_05",
+      "weakness": null,
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "cracked_iron_piece": 3
+        },
+        "itemChances": {
+          "refine_scroll_normal": 0.2
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "basic_protection_ticket": 3
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "basic_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "hwamuk",
+      "nameKo": "화묵",
+      "titleKo": "잿불 왕",
+      "region": 2,
+      "refSlot": "normal_10",
+      "weakness": "jade",
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "cold_ember_powder": 3
+        },
+        "itemChances": {
+          "evolution_fixed_stone": 0.1
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "ember_seed": 1
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "basic_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "seolhui",
+      "nameKo": "설희",
+      "titleKo": "서리 백로",
+      "region": 3,
+      "refSlot": "rare_03",
+      "weakness": "ember",
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "blue_black_jade_fragment": 3
+        },
+        "itemChances": {
+          "refine_scroll_rare": 0.2
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "middle_protection_ticket": 3
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "middle_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "jukgeom",
+      "nameKo": "죽검",
+      "titleKo": "원귀 무사",
+      "region": 4,
+      "refSlot": "rare_06",
+      "weakness": "jade",
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "grudge_iron_dust": 3
+        },
+        "itemChances": {
+          "refine_scroll_rare": 0.1
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "thunder_seed": 1
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "middle_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "haeryeon",
+      "nameKo": "해련",
+      "titleKo": "타락한 용왕",
+      "region": 5,
+      "refSlot": "epic_01",
+      "weakness": "thunder",
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "cracked_soul_stone": 3
+        },
+        "itemChances": {
+          "refine_scroll_epic": 0.2
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "advanced_protection_ticket": 3
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "advanced_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "cheolbu",
+      "nameKo": "철부",
+      "titleKo": "무쇠 거인",
+      "region": 6,
+      "refSlot": "epic_04",
+      "weakness": "thunder",
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "abyss_trace": 3
+        },
+        "itemChances": {
+          "black_jade_heart": 0.1
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "awakening_scroll": 1
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "advanced_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "seonghon",
+      "nameKo": "성혼",
+      "titleKo": "별의 수호자",
+      "region": 7,
+      "refSlot": "legendary_01",
+      "weakness": "ember",
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "sealed_stardust": 3
+        },
+        "itemChances": {
+          "refine_scroll_legendary": 0.2
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "legendary_protection_ticket": 2
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "legendary_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "mumyeong",
+      "nameKo": "무명",
+      "titleKo": "심연의 주인",
+      "region": 8,
+      "refSlot": "legendary_04",
+      "weakness": null,
+      "chest": {
+        "goldCostMultiplier": 0.1,
+        "materials": {
+          "cataclysm_remnant": 3
+        },
+        "itemChances": {
+          "refine_scroll_legendary": 0.1
+        }
+      },
+      "firstClearRewards": {
+        "items": {
+          "legendary_protection_ticket": 1,
+          "awakening_scroll": 1
+        }
+      },
+      "milestoneRewards": {
+        "items": {
+          "legendary_protection_ticket": 1,
+          "reroll_scroll": 1,
+          "soul_keeper_charm": 1
+        }
+      },
+      "phases": [
+        "jade",
+        "ember",
+        "thunder"
+      ]
+    }
+  ]
+}
