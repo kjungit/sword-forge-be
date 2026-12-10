@@ -13,9 +13,21 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 public class SecurityConfig {
 
     private final boolean securityEnabled;
+    private final com.swordforge.application.auth.TokenService tokenService;
+    private final boolean rateLimitEnabled;
+    private final double rateLimitPerSecond;
+    private final double rateLimitBurst;
 
-    public SecurityConfig(@Value("${app.security.enabled:true}") boolean securityEnabled) {
+    public SecurityConfig(@Value("${app.security.enabled:true}") boolean securityEnabled,
+                          com.swordforge.application.auth.TokenService tokenService,
+                          @Value("${app.rate-limit.enabled:true}") boolean rateLimitEnabled,
+                          @Value("${app.rate-limit.requests-per-second:10}") double rateLimitPerSecond,
+                          @Value("${app.rate-limit.burst:40}") double rateLimitBurst) {
         this.securityEnabled = securityEnabled;
+        this.tokenService = tokenService;
+        this.rateLimitEnabled = rateLimitEnabled;
+        this.rateLimitPerSecond = rateLimitPerSecond;
+        this.rateLimitBurst = rateLimitBurst;
     }
 
     @Bean
@@ -26,6 +38,10 @@ public class SecurityConfig {
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(csrfTokenRequestHandler))
                 .formLogin(form -> form.disable());
+        if (rateLimitEnabled) {
+            http.addFilterAfter(new com.swordforge.common.security.RateLimitFilter(rateLimitPerSecond, rateLimitBurst),
+                    org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class);
+        }
 
         if (!securityEnabled) {
             http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
@@ -36,6 +52,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/health",
                                 "/api/v1/security/csrf",
+                                // player sign-in (guest, refresh, logout); CSRF still applies
+                                "/api/v1/auth/**",
                                 // Spring forwards rejected requests (e.g. CSRF 403) to /error.
                                 // Keeping it public preserves the original status instead of turning it into 401.
                                 "/error",
@@ -47,7 +65,10 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
-                .httpBasic(Customizer.withDefaults());
+                .httpBasic(Customizer.withDefaults())
+                // players: Authorization: Bearer <access token> from /api/v1/auth (Basic Auth stays for admin/tools)
+                .addFilterBefore(new com.swordforge.common.security.BearerTokenFilter(tokenService),
+                        org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class);
 
         return http.build();
     }

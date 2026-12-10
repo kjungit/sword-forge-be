@@ -29,7 +29,7 @@ Sword Forge는 검을 확률로 강화하는 세로형 모바일 게임이다. �
 - **검은 인스턴스다.** 검을 가리키는 요청은 `instanceId`. 장착·잠금·기본검은 판매·분해·재료 사용 불가. 세이브를 고칠 때는 `PlayerSaveData`의 `with*`와 `WeaponStorageService`를 쓰고, 옛 형식 생성자(개수 맵)는 관리자·테스트용으로만 쓴다(인스턴스 정보가 사라진다).
 - **형태:** `base`(평범) · `refined`(정련) · `grand`(명품) · `relic`(유물). 일반은 base/refined, 레어는 + grand, 에픽·레전더리는 + relic. 형태는 단계 강화 확률에 영향을 주지 않는다 (유물형 파괴 -2%p만 예외).
 - **API 응답**은 항상 `{ success, data, message }`. 오류도 `ApiResponse.fail`로 맞춘다. 없는 주소 404, CSRF 실패 403, 잘못된 요청 400.
-- 보안 설정(Basic Auth, CSRF)을 끄거나 우회하는 변경은 하지 않는다. 테스트는 test 프로필로 한다.
+- 보안 설정(Basic Auth, CSRF)을 끄거나 우회하는 변경은 하지 않는다. 플레이어는 `POST /api/v1/auth/guest`로 받은 Bearer 토큰, 관리자·개발은 Basic Auth를 쓰고, 둘 다 CSRF를 유지한다(2026-12-11 결정). 테스트는 test 프로필로 한다.
 - 새 기능에는 통합 테스트를 같이 쓴다 (`src/test/java/com/swordforge/`).
 
 ## 명령
@@ -42,6 +42,7 @@ scripts/local_server_stop.sh
 python3 scripts/validate_data_schemas.py         # 게임 데이터 스키마·참조 검사
 python3 scripts/simulate_balance.py --runs 300 --max-attempts 1000
 python3 scripts/smoke_api.py                     # 실행 중인 서버에 API 스모크 테스트
+docker build -t sword-forge-server .               # 운영 이미지 (배포: .docs/DEPLOY.md, deploy/compose.prod.yml)
 ```
 
 Swagger: `http://localhost:8080/swagger-ui.html`. 보안이 켜진 상태의 변경 요청은 `GET /api/v1/security/csrf`로 토큰을 받아 헤더와 쿠키로 보낸다.
@@ -64,7 +65,7 @@ Swagger: `http://localhost:8080/swagger-ui.html`. 보안이 켜진 상태의 변
 3. ~~검 인스턴스, 한 자루마다 형태 저장~~ (2026-11-27, 형태 뽑기는 6단계에서)
 4. ~~계열 해금, 새 아이템 13종~~ (2026-12-08, 상점 가격 초안 2026-12-09)
 5. 옵션(2026-12-09~10) → 형태 등급·도감(2026-12-10) → 레이드(2026-12-10) → 사냥터·오프라인 8시간(2026-12-10) → 대장간 시설(2026-12-11) → 미션·출석(2026-12-11)
-6. 출시 전: 로그인(게스트 + 구글/애플, 토큰), 운영 서버 + HTTPS, 요청 제한
+6. 출시 전: ~~게스트 로그인·토큰, 요청 제한, 배포 준비~~ (2026-12-11, `.docs/DEPLOY.md`). 남은 것: 구글·애플 로그인(클라이언트 ID 필요), 호스팅·실제 배포·백업
 
 Unity (새 저장소에서):
 

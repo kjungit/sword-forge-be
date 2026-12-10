@@ -6,6 +6,7 @@ out/
 .env
 .env.*
 !.env.example
+!deploy/.env.prod.example
 .local/
 *.log
 __pycache__/

@@ -13,3 +13,7 @@ spring:
 app:
   security:
     enabled: false
+  rate-limit:
+    enabled: false
+  auth:
+    token-secret: test-secret-test-secret-test-secret-0123
