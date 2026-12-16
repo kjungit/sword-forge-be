@@ -98,14 +98,16 @@ public class HuntingGroundService {
         return catalog.maxOfflineHours() * 3600L;
     }
 
-    public List<GroundStatus> status(String userId, String weaponId, double attack, double harvestPercent) {
+    public List<GroundStatus> status(String userId, String weaponId, double attack, double harvestPercent,
+                                     java.util.function.IntToLongFunction goldPerHour) {
         int selected = regionOf(userId);
         List<GroundStatus> result = new ArrayList<>();
         for (Ground g : catalog.grounds()) {
             boolean open = unlocked(userId, g.region());
             result.add(new GroundStatus(g.region(), g.nameKo(), g.weakness(), g.unlockBossId(), g.materialId(), open,
                     g.region() == selected, recommendedAttack(g.region()), (g.region() - 1) * 10,
-                    Math.round(materialRate(g.region(), weaponId, attack, harvestPercent) * 1000) / 1000.0));
+                    Math.round(materialRate(g.region(), weaponId, attack, harvestPercent) * 1000) / 1000.0,
+                    goldPerHour.applyAsLong(g.region())));
         }
         return result;
     }
@@ -121,6 +123,8 @@ public class HuntingGroundService {
     /** goldBonusPercent: +10% per region from region 2; materialRate: this sword's material speed there (×). */
     public record GroundStatus(int region, String nameKo, String weakness, String unlockBossId, String materialId,
                                boolean unlocked, boolean selected, long recommendedAttack, int goldBonusPercent,
-                               double materialRate) {
+                               double materialRate,
+                               // idle gold of this sword there for an hour (options, codex, facility, economy scale)
+                               long goldPerHour) {
     }
 }

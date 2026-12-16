@@ -188,7 +188,11 @@ public class IdleIncomeService {
         double attackPercent = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "attack_percent");
         double harvest = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "material_drop_percent");
         long attack = (long) Math.floor(weapon.attackPower() * (100.0 + attackPercent) / 100.0);
-        return huntingGroundService.status(userId, weapon.id(), attack, harvest);
+        double goldPercent = optionCatalogService.total(weapon.id(), sword.form(), sword.options(), "idle_gold_percent")
+                + codexService.bonuses(userId).idleGoldPercent()
+                + facilityService.idlePercent(userId);
+        return huntingGroundService.status(userId, weapon.id(), attack, harvest, region -> economyScaleService.scaleGold(
+                goldWithOptions(weapon.attackPower(), region, 3600, attackPercent, goldPercent), weapon.id()));
     }
 
     private long elapsedSeconds(Instant lastClaimedAt, Instant now) {

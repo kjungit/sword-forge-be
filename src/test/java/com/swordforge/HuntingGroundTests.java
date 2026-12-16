@@ -96,7 +96,9 @@ class HuntingGroundTests {
                 .andExpect(jsonPath("$.data.length()").value(8))
                 .andExpect(jsonPath("$.data[0].selected").value(true))
                 .andExpect(jsonPath("$.data[1].unlocked").value(false))
-                .andExpect(jsonPath("$.data[1].goldBonusPercent").value(10));
+                .andExpect(jsonPath("$.data[1].goldBonusPercent").value(10))
+                // the starter (attack 11) for an hour in region 1, before options
+                .andExpect(jsonPath("$.data[0].goldPerHour").value(org.hamcrest.Matchers.greaterThanOrEqualTo(11 * 3600)));
         mockMvc.perform(post("/api/v1/idle/region").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":\"" + u + "\",\"region\":3}"))
                 .andExpect(status().isBadRequest());
