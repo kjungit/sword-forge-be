@@ -114,10 +114,14 @@ public class HuntingGroundService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Catalog(int maxOfflineHours, int materialSeconds, double weaknessMaterialBonus, double underpoweredFloor,
-                          List<Ground> grounds) {
+                          int stoneBreakSeconds, List<Ground> grounds) {
     }
 
-    public record Ground(int region, String nameKo, String weakness, String unlockBossId, String materialId) {
+    public record Ground(int region, String nameKo, String weakness, String unlockBossId, String materialId, Chest chest) {
+    }
+
+    /** 봉인석 상자: materials every break, plus rewards by chance (items or materials). */
+    public record Chest(Map<String, Integer> materials, Map<String, Double> chances) {
     }
 
     /** goldBonusPercent: +10% per region from region 2; materialRate: this sword's material speed there (×). */

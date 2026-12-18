@@ -627,6 +627,10 @@ def validate_hunting_grounds() -> list:
             errors.append(f"hunting_grounds.json: region {g['region']} should unlock on {expected}")
         if g["materialId"] not in materials:
             errors.append(f"hunting_grounds.json: region {g['region']} material {g['materialId']} unknown")
+        items = {i["id"] for i in load_json(DATA_DIR / "special_items.json")}
+        for rid in list(g["chest"]["materials"]) + list(g["chest"]["chances"]):
+            if rid not in materials and rid not in items:
+                errors.append(f"hunting_grounds.json: region {g['region']} chest reward {rid} unknown")
     if [g["region"] for g in data["grounds"]] != list(range(1, 9)):
         errors.append("hunting_grounds.json: regions must be 1..8 in order")
     return errors

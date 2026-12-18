@@ -23,6 +23,11 @@ public class IdleIncomeStateEntity {
     @org.hibernate.annotations.ColumnDefault("0")
     private long materialProgressMilli;
 
+    /** 봉인석 균열: progress toward the next break in 1/1000 s at speed 1 (carried between claims). */
+    @Column(name = "stone_progress_milli", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long stoneProgressMilli;
+
     /** The hunting ground the sword strikes (plan/04 사냥터). */
     @Column(name = "region", nullable = false)
     @org.hibernate.annotations.ColumnDefault("1")
@@ -54,6 +59,14 @@ public class IdleIncomeStateEntity {
 
     public void setMaterialProgressMilli(long value) {
         this.materialProgressMilli = value;
+    }
+
+    public long getStoneProgressMilli() {
+        return stoneProgressMilli;
+    }
+
+    public void setStoneProgressMilli(long value) {
+        this.stoneProgressMilli = value;
     }
 
     public int getRegion() {

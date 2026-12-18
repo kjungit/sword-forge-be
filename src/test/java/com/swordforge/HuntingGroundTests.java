@@ -85,6 +85,22 @@ class HuntingGroundTests {
         stateRepository.save(withLastClaim(u, 12 * 3600));
         IdleIncomeService.IdleClaimResult claim = idleIncomeService.claim(u);
         Assertions.assertEquals(8 * 3600, claim.strikes());
+        // 봉인석: 일반 5 meets region 1's recommended attack, so one break per 10 minutes → 48 chests
+        Assertions.assertEquals(48, claim.stoneBreaks());
+        Assertions.assertEquals(240L, claim.chestMaterials().get("cracked_iron_piece"));     // 5 per chest
+        int scrolls = claim.chestItems().getOrDefault("refine_scroll_normal", 0);
+        Assertions.assertTrue(scrolls >= 5 && scrolls <= 43, "scrolls " + scrolls);         // 50% each, 48 rolls
+        Assertions.assertEquals(scrolls, playerSaveService.getOrCreate(u).specialItems().getOrDefault("refine_scroll_normal", 0));
+        Assertions.assertEquals(0.0, claim.crackPercent());
+        Assertions.assertEquals(100.0 / 600, claim.crackPercentPerSecond(), 1e-9);
+        // the material total is idle drops plus the chests
+        Assertions.assertEquals(claim.materialGained() + 240, claim.totalMaterial());
+
+        // 5 more minutes: half cracked, no break
+        stateRepository.save(withLastClaim(u, 300));
+        IdleIncomeService.IdleClaimResult half = idleIncomeService.claim(u);
+        Assertions.assertEquals(0, half.stoneBreaks());
+        Assertions.assertTrue(half.crackPercent() >= 50.0 && half.crackPercent() <= 50.4, "crack " + half.crackPercent());
     }
 
     @Test

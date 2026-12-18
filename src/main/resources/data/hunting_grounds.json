@@ -1,65 +1,130 @@
 {
-  "_comment": "plan/04 사냥터 (draft). recommended attack = the region's raid boss reference sword; region N opens on stage 1 of the region N-1 boss.",
+  "_comment": "plan/04 사냥터 (draft). recommended attack = the region's raid boss reference sword; region N opens on stage 1 of the region N-1 boss. 봉인석 균열: 100% every stoneBreakSeconds at speed 1 (weakness x1.3, below the recommended attack slower); each break gives the ground's chest.",
   "maxOfflineHours": 8,
   "materialSeconds": 30,
   "weaknessMaterialBonus": 0.3,
   "underpoweredFloor": 0.25,
+  "stoneBreakSeconds": 600,
   "grounds": [
     {
       "region": 1,
       "nameKo": "무너진 채석장",
       "weakness": null,
       "unlockBossId": null,
-      "materialId": "cracked_iron_piece"
+      "materialId": "cracked_iron_piece",
+      "chest": {
+        "materials": {
+          "cracked_iron_piece": 5
+        },
+        "chances": {
+          "refine_scroll_normal": 0.5
+        }
+      }
     },
     {
       "region": 2,
       "nameKo": "잿불 폐광",
       "weakness": "jade",
       "unlockBossId": "stonehead",
-      "materialId": "cold_ember_powder"
+      "materialId": "cold_ember_powder",
+      "chest": {
+        "materials": {
+          "cold_ember_powder": 5
+        },
+        "chances": {
+          "evolution_fixed_stone": 0.2
+        }
+      }
     },
     {
       "region": 3,
       "nameKo": "서리 갈대늪",
       "weakness": "ember",
       "unlockBossId": "hwamuk",
-      "materialId": "blue_black_jade_fragment"
+      "materialId": "blue_black_jade_fragment",
+      "chest": {
+        "materials": {
+          "blue_black_jade_fragment": 5
+        },
+        "chances": {
+          "refine_scroll_rare": 0.5
+        }
+      }
     },
     {
       "region": 4,
       "nameKo": "원한의 대숲",
       "weakness": "jade",
       "unlockBossId": "seolhui",
-      "materialId": "grudge_iron_dust"
+      "materialId": "grudge_iron_dust",
+      "chest": {
+        "materials": {
+          "grudge_iron_dust": 5
+        },
+        "chances": {
+          "refine_scroll_rare": 0.25
+        }
+      }
     },
     {
       "region": 5,
       "nameKo": "가라앉은 용궁",
       "weakness": "thunder",
       "unlockBossId": "jukgeom",
-      "materialId": "cracked_soul_stone"
+      "materialId": "cracked_soul_stone",
+      "chest": {
+        "materials": {
+          "cracked_soul_stone": 5
+        },
+        "chances": {
+          "refine_scroll_epic": 0.5
+        }
+      }
     },
     {
       "region": 6,
       "nameKo": "무쇠 거인의 협곡",
       "weakness": "thunder",
       "unlockBossId": "haeryeon",
-      "materialId": "abyss_trace"
+      "materialId": "abyss_trace",
+      "chest": {
+        "materials": {
+          "abyss_trace": 5
+        },
+        "chances": {
+          "black_jade_heart": 0.2
+        }
+      }
     },
     {
       "region": 7,
       "nameKo": "별이 떨어진 고원",
       "weakness": "ember",
       "unlockBossId": "cheolbu",
-      "materialId": "sealed_stardust"
+      "materialId": "sealed_stardust",
+      "chest": {
+        "materials": {
+          "sealed_stardust": 5
+        },
+        "chances": {
+          "refine_scroll_legendary": 0.5
+        }
+      }
     },
     {
       "region": 8,
       "nameKo": "심연의 문",
       "weakness": null,
       "unlockBossId": "seonghon",
-      "materialId": "cataclysm_remnant"
+      "materialId": "cataclysm_remnant",
+      "chest": {
+        "materials": {
+          "cataclysm_remnant": 5
+        },
+        "chances": {
+          "refine_scroll_legendary": 0.25
+        }
+      }
     }
   ]
 }

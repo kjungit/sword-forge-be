@@ -120,12 +120,47 @@ public class IdleIncomeService {
         long materialGained = progress / perMaterial;
         state.setMaterialProgressMilli(progress % perMaterial);
 
+        // 봉인석 균열 (plan/04): the stone breaks every stoneBreakSeconds at speed 1 (weakness ×1.3, slower below the
+        // recommended attack) and each break gives the ground's chest.
+        double stoneRate = huntingGroundService.materialRate(region, weapon.id(), attack, 0);
+        long perBreak = huntingGroundService.catalog().stoneBreakSeconds() * 1000L;
+        long stoneProgress = state.getStoneProgressMilli() + (long) Math.floor(strikes * 1000.0 * stoneRate);
+        long stoneBreaks = stoneProgress / perBreak;
+        state.setStoneProgressMilli(stoneProgress % perBreak);
+        Map<String, Long> chestMaterials = new java.util.LinkedHashMap<>();
+        Map<String, Integer> chestItems = new java.util.LinkedHashMap<>();
+        var chest = huntingGroundService.ground(region).chest();
+        if (stoneBreaks > 0 && chest != null) {
+            chest.materials().forEach((id, amount) -> chestMaterials.merge(id, amount * stoneBreaks, Long::sum));
+            for (long i = 0; i < stoneBreaks; i++) {
+                for (Map.Entry<String, Double> chance : chest.chances().entrySet()) {
+                    if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < chance.getValue()) {
+                        if (isItem(chance.getKey())) chestItems.merge(chance.getKey(), 1, Integer::sum);
+                        else chestMaterials.merge(chance.getKey(), 1L, Long::sum);
+                    }
+                }
+            }
+        }
+
         PlayerSaveData updatedSave = currentSave;
-        if (goldGained > 0 || materialGained > 0) {
+        if (goldGained > 0 || materialGained > 0 || stoneBreaks > 0) {
             Map<String, Long> gained = new java.util.LinkedHashMap<>();
             if (goldGained > 0) gained.put(PlayerSaveService.GOLD_MATERIAL_ID, goldGained);
             if (materialGained > 0) gained.put(materialId, materialGained);
-            updatedSave = playerSaveService.mutate(userId, save -> save.withMaterials(playerSaveService.mergeMaterials(save.materials(), gained)));
+            chestMaterials.forEach((id, amount) -> gained.merge(id, amount, Long::sum));
+            updatedSave = playerSaveService.mutate(userId, save -> {
+                PlayerSaveData next = save.withMaterials(playerSaveService.mergeMaterials(save.materials(), gained));
+                if (!chestItems.isEmpty()) {
+                    Map<String, Integer> items = new java.util.LinkedHashMap<>(next.specialItems());
+                    chestItems.forEach((id, amount) -> items.merge(id, amount, Integer::sum));
+                    next = next.withSpecialItems(Map.copyOf(items));
+                }
+                return next;
+            });
+            if (!chestItems.isEmpty()) {
+                economyLogService.logSpecialItemDeltas(userId, "seal_stone_chest", weapon.id(), chestItems,
+                        updatedSave.specialItems(), Map.of("region", region, "breaks", stoneBreaks));
+            }
             economyLogService.logMaterialDeltas(
                     userId,
                     "idle_gold_claim",
@@ -162,7 +197,12 @@ public class IdleIncomeService {
                 now,
                 attackPercent,
                 goldPercent,
-                materialRate
+                materialRate,
+                stoneBreaks,
+                chestMaterials,
+                chestItems,
+                Math.floor(state.getStoneProgressMilli() * 1000.0 / perBreak) / 10.0,
+                stoneRate * 100.0 / huntingGroundService.catalog().stoneBreakSeconds()
         );
     }
 
@@ -195,6 +235,18 @@ public class IdleIncomeService {
                 goldWithOptions(weapon.attackPower(), region, 3600, attackPercent, goldPercent), weapon.id()));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.swordforge.application.item.SpecialItemCatalogService specialItemCatalogService;
+
+    private boolean isItem(String id) {
+        try {
+            specialItemCatalogService.findById(id);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
     private long elapsedSeconds(Instant lastClaimedAt, Instant now) {
         if (lastClaimedAt == null || lastClaimedAt.isAfter(now)) {
             return 0L;
@@ -221,7 +273,13 @@ public class IdleIncomeService {
             double attackPercent,
             double goldPercent,
             // material speed here: weakness lineage, 수확, below the recommended attack
-            double materialRate
+            double materialRate,
+            // 봉인석: breaks in this claim and their chest rewards; crack now (0~100%) and its speed (%/s)
+            long stoneBreaks,
+            Map<String, Long> chestMaterials,
+            Map<String, Integer> chestItems,
+            double crackPercent,
+            double crackPercentPerSecond
     ) {
     }
 }

@@ -42,6 +42,8 @@ MATERIAL_SECONDS = 30   # one region material per this many seconds of idle (ser
 # 사냥터 (hunting_grounds.json, 2026-12-10): region -> (recommended attack, weakness lineage). Filled in main().
 REGION_GROUNDS: Dict[int, Tuple[int, Optional[str]]] = {}
 UNDERPOWERED_FLOOR = 0.25
+STONE_BREAK_SECONDS = 600   # hunting_grounds.json stoneBreakSeconds
+CHEST_MATERIALS = 5         # region material per 봉인석 chest
 FORGE_BONUS = 0.002
 REGION_MATERIAL_BY_REGION: Dict[int, str] = {}
 # economy.json secondsPerEnhanceAnchors -> per-slot gold scale (server EconomyScaleService). Filled in main().
@@ -428,7 +430,9 @@ def wait_for_material(material_id: str, amount: int, materials: Counter, attack_
     region = REGION_MATERIAL.get(material_id)
     if region is None:
         return False
-    seconds = math.ceil(short * MATERIAL_SECONDS / material_rate(region, attack_power))
+    # idle drops (1 per MATERIAL_SECONDS) plus the 봉인석 chest (CHEST_MATERIALS per STONE_BREAK_SECONDS), same speed
+    per_second = material_rate(region, attack_power) * (1 / MATERIAL_SECONDS + CHEST_MATERIALS / STONE_BREAK_SECONDS)
+    seconds = math.ceil(short / per_second)
     clock.seconds += seconds
     materials[material_id] += short
     material_sources[material_id] += short
@@ -891,6 +895,9 @@ def main() -> None:
     global UNDERPOWERED_FLOOR, WEAKNESS_MATERIAL_BONUS
     grounds = json.loads((ROOT / "src/main/resources/data/hunting_grounds.json").read_text(encoding="utf-8"))
     raids = json.loads((ROOT / "src/main/resources/data/raids.json").read_text(encoding="utf-8"))
+    global STONE_BREAK_SECONDS, CHEST_MATERIALS
+    STONE_BREAK_SECONDS = grounds["stoneBreakSeconds"]
+    CHEST_MATERIALS = next(iter(grounds["grounds"][0]["chest"]["materials"].values()))
     UNDERPOWERED_FLOOR = grounds["underpoweredFloor"]
     minigames = json.loads((ROOT / "src/main/resources/data/minigames.json").read_text(encoding="utf-8"))
     missions = json.loads((ROOT / "src/main/resources/data/missions.json").read_text(encoding="utf-8"))

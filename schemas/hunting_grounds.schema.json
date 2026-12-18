@@ -9,7 +9,8 @@
     "materialSeconds",
     "weaknessMaterialBonus",
     "underpoweredFloor",
-    "grounds"
+    "grounds",
+    "stoneBreakSeconds"
   ],
   "properties": {
     "_comment": {
@@ -44,7 +45,8 @@
           "nameKo",
           "weakness",
           "unlockBossId",
-          "materialId"
+          "materialId",
+          "chest"
         ],
         "properties": {
           "region": {
@@ -70,9 +72,38 @@
           },
           "materialId": {
             "type": "string"
+          },
+          "chest": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "materials",
+              "chances"
+            ],
+            "properties": {
+              "materials": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "chances": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
           }
         }
       }
+    },
+    "stoneBreakSeconds": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }
