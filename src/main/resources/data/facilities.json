@@ -1,0 +1,54 @@
+{
+  "_comment": "plan/05 대장간 시설 (draft). effect = level x perLevel (locked = level 0). Upgrade L->L+1: gold = goldBase x goldGrowth^(L-1); material = materialByBand[min(7,(L-1)/3)] x (materialBase + materialPerLevel x L).",
+  "maxLevel": 25,
+  "upgradeCost": {
+    "goldBase": 2000,
+    "goldGrowth": 1.8,
+    "materialBase": 4,
+    "materialPerLevel": 2,
+    "materialByBand": [
+      "cracked_iron_piece",
+      "cold_ember_powder",
+      "blue_black_jade_fragment",
+      "grudge_iron_dust",
+      "cracked_soul_stone",
+      "abyss_trace",
+      "sealed_stardust",
+      "cataclysm_remnant"
+    ]
+  },
+  "facilities": [
+    {
+      "id": "furnace",
+      "nameKo": "흑옥로",
+      "effect": "enhance_success_points",
+      "perLevel": 0.2,
+      "unit": "%p",
+      "unlockBossId": null
+    },
+    {
+      "id": "anvil",
+      "nameKo": "천근 모루",
+      "effect": "option_refine_points",
+      "perLevel": 0.6,
+      "unit": "%p",
+      "unlockBossId": "hwamuk"
+    },
+    {
+      "id": "quench_tank",
+      "nameKo": "영천 담금질통",
+      "effect": "idle_income_percent",
+      "perLevel": 2,
+      "unit": "%",
+      "unlockBossId": "stonehead"
+    },
+    {
+      "id": "soul_altar",
+      "nameKo": "혼백 제단",
+      "effect": "essence_drop_points",
+      "perLevel": 1,
+      "unit": "%p",
+      "unlockBossId": "seolhui"
+    }
+  ]
+}

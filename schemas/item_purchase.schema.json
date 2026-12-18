@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "item_purchase.schema.json",
+  "title": "ItemPurchasePriceDefinition",
+  "description": "Shop price of an item (2026-12-09 draft): a fixed gold price, or a multiple of the equipped sword's enhance cost; optional daily limit (05:00 KST).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "itemId"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "goldPrice"
+      ]
+    },
+    {
+      "required": [
+        "enhanceCostMultiplier"
+      ]
+    }
+  ],
+  "properties": {
+    "itemId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "goldPrice": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807,
+      "description": "64-bit (server long), plan/08"
+    },
+    "enhanceCostMultiplier": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "dailyLimit": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

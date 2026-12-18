@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "missions.schema.json",
+  "title": "Missions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "daily",
+    "dailyAll",
+    "weekly",
+    "weeklyAll",
+    "attendance"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string"
+    },
+    "daily": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "titleKo",
+          "source",
+          "target",
+          "reward"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "titleKo": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "enhance_attempts",
+              "raid_battles",
+              "minigame_plays",
+              "idle_claims",
+              "option_refines"
+            ]
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reward": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "goldCostMultiplier",
+              "items"
+            ],
+            "properties": {
+              "goldCostMultiplier": {
+                "type": "number",
+                "minimum": 0
+              },
+              "items": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "dailyAll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goldCostMultiplier",
+        "items"
+      ],
+      "properties": {
+        "goldCostMultiplier": {
+          "type": "number",
+          "minimum": 0
+        },
+        "items": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "weekly": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "titleKo",
+          "source",
+          "target",
+          "reward"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "titleKo": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "enhance_attempts",
+              "raid_battles",
+              "minigame_plays",
+              "idle_claims",
+              "option_refines"
+            ]
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reward": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "goldCostMultiplier",
+              "items"
+            ],
+            "properties": {
+              "goldCostMultiplier": {
+                "type": "number",
+                "minimum": 0
+              },
+              "items": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "weeklyAll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goldCostMultiplier",
+        "items"
+      ],
+      "properties": {
+        "goldCostMultiplier": {
+          "type": "number",
+          "minimum": 0
+        },
+        "items": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "attendance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goldCostMultiplier",
+          "items"
+        ],
+        "properties": {
+          "goldCostMultiplier": {
+            "type": "number",
+            "minimum": 0
+          },
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "minItems": 7,
+      "maxItems": 7
+    }
+  }
+}

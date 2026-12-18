@@ -1,0 +1,11 @@
+# HTTPS ends here (Let's Encrypt, automatic). Only the API and the health check are passed to the server.
+{$SWORD_FORGE_DOMAIN} {
+	encode gzip
+	@api path /api/* /actuator/health
+	handle @api {
+		reverse_proxy app:8080
+	}
+	handle {
+		respond 404
+	}
+}

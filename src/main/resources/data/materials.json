@@ -1,0 +1,142 @@
+[
+  {
+    "id": "gold",
+    "nameKo": "골드",
+    "description": "가운데 네모 구멍이 뚫린 흑옥 문양 금화",
+    "sources": [
+      "방치 사냥",
+      "검 판매",
+      "미션"
+    ],
+    "uses": [
+      "단계 강화",
+      "대장간",
+      "상점"
+    ]
+  },
+  {
+    "id": "cracked_iron_piece",
+    "nameKo": "금 간 쇳조각",
+    "description": "갈라진 검은 쇳조각. 단면이 녹슬었다",
+    "sources": [
+      "일반 강화 실패",
+      "1~2지역 사냥"
+    ],
+    "uses": [
+      "일반 검 구매",
+      "일반 단계 강화",
+      "일반 옵션 강화"
+    ]
+  },
+  {
+    "id": "cold_ember_powder",
+    "nameKo": "식은 잿불가루",
+    "description": "꺼진 화로 바닥에 남은 재. 희미한 불씨가 섞여 있다",
+    "sources": [
+      "일반 후반 강화 실패",
+      "2지역 잿불 폐광 사냥"
+    ],
+    "uses": [
+      "일반 → 레어 진화"
+    ]
+  },
+  {
+    "id": "blue_black_jade_fragment",
+    "nameKo": "청흑옥 파편",
+    "description": "날카롭게 쪼개진 검푸른 결정 파편",
+    "sources": [
+      "레어 강화 실패",
+      "3~4지역 사냥"
+    ],
+    "uses": [
+      "레어 검 구매",
+      "레어 옵션 강화"
+    ]
+  },
+  {
+    "id": "grudge_iron_dust",
+    "nameKo": "원한 쇳가루",
+    "description": "유리병 안에서 소용돌이치는 검붉은 쇳가루",
+    "sources": [
+      "레어 후반 강화 실패",
+      "4지역 사냥"
+    ],
+    "uses": [
+      "레어 → 에픽 진화"
+    ]
+  },
+  {
+    "id": "cracked_soul_stone",
+    "nameKo": "금 간 혼석",
+    "description": "금이 간 보랏빛 구슬. 안에서 혼불이 흔들린다",
+    "sources": [
+      "에픽 강화 실패",
+      "5~6지역 사냥"
+    ],
+    "uses": [
+      "에픽 검 구매",
+      "에픽 옵션 강화"
+    ]
+  },
+  {
+    "id": "abyss_trace",
+    "nameKo": "심연의 흔적",
+    "description": "검은 안개가 맺힌 비늘 같은 파편",
+    "sources": [
+      "에픽 중반 강화 실패",
+      "6지역 사냥"
+    ],
+    "uses": [
+      "에픽 → 레전더리 진화"
+    ]
+  },
+  {
+    "id": "black_jade_heart",
+    "nameKo": "흑옥 심장",
+    "description": "청록 혈관 무늬가 뛰듯이 빛나는 흑옥 보석",
+    "sources": [
+      "에픽 후반 강화 실패",
+      "6지역 보스"
+    ],
+    "uses": [
+      "에픽 → 레전더리 진화"
+    ]
+  },
+  {
+    "id": "sealed_stardust",
+    "nameKo": "봉인된 별가루",
+    "description": "봉인 부적으로 입구를 막은 별가루 병",
+    "sources": [
+      "레전더리 강화 실패",
+      "7~8지역 사냥"
+    ],
+    "uses": [
+      "레전더리 검 구매",
+      "레전더리 옵션 강화"
+    ]
+  },
+  {
+    "id": "cataclysm_remnant",
+    "nameKo": "멸겁의 잔해",
+    "description": "금빛 룬이 새겨진 검은 돌 파편",
+    "sources": [
+      "레전더리 중반 강화 실패",
+      "8지역 사냥"
+    ],
+    "uses": [
+      "레전더리 검 구매"
+    ]
+  },
+  {
+    "id": "evolution_fixed_stone",
+    "nameKo": "진화 고정석",
+    "description": "금 테두리를 두른 흰 다면체 결정",
+    "sources": [
+      "등급 마지막 단계 강화 실패",
+      "보스"
+    ],
+    "uses": [
+      "모든 진화"
+    ]
+  }
+]
