@@ -10,7 +10,8 @@
     "weaknessMaterialBonus",
     "underpoweredFloor",
     "grounds",
-    "stoneBreakSeconds"
+    "stoneBreakSeconds",
+    "intruder"
   ],
   "properties": {
     "_comment": {
@@ -46,7 +47,8 @@
           "weakness",
           "unlockBossId",
           "materialId",
-          "chest"
+          "chest",
+          "enemies"
         ],
         "properties": {
           "region": {
@@ -97,6 +99,13 @@
                 }
               }
             }
+          },
+          "enemies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
           }
         }
       }
@@ -104,6 +113,30 @@
     "stoneBreakSeconds": {
       "type": "integer",
       "minimum": 1
+    },
+    "intruder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "windowSeconds",
+        "chance",
+        "materials"
+      ],
+      "properties": {
+        "windowSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "materials": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }

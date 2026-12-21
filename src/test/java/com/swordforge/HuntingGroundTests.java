@@ -93,8 +93,12 @@ class HuntingGroundTests {
         Assertions.assertEquals(scrolls, playerSaveService.getOrCreate(u).specialItems().getOrDefault("refine_scroll_normal", 0));
         Assertions.assertEquals(0.0, claim.crackPercent());
         Assertions.assertEquals(100.0 / 600, claim.crackPercentPerSecond(), 1e-9);
-        // the material total is idle drops plus the chests
-        Assertions.assertEquals(claim.materialGained() + 240, claim.totalMaterial());
+        // 침입자: 480 one-minute rolls at 20%, 2 materials each, an enemy of region 1 to show
+        Assertions.assertTrue(claim.intruders() >= 50 && claim.intruders() <= 150, "intruders " + claim.intruders());
+        Assertions.assertEquals(claim.intruders() * 2, claim.intruderMaterials());
+        Assertions.assertTrue(java.util.List.of("dust_wraith", "pickaxe_skeleton", "boulder_toad").contains(claim.intruderEnemyId()));
+        // the material total is idle drops plus the chests plus the intruders
+        Assertions.assertEquals(claim.materialGained() + 240 + claim.intruderMaterials(), claim.totalMaterial());
 
         // 5 more minutes: half cracked, no break
         stateRepository.save(withLastClaim(u, 300));

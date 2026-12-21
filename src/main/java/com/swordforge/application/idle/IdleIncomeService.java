@@ -142,12 +142,28 @@ public class IdleIncomeService {
             }
         }
 
+        // 침입자 (plan/04): the server rolls once per window whether an enemy of the region slipped out of the stone;
+        // each one felled gives a little more of the region material. The client only plays it.
+        var intruderRule = huntingGroundService.catalog().intruder();
+        long intruderSeconds = state.getIntruderProgressSeconds() + strikes;
+        long windows = intruderSeconds / intruderRule.windowSeconds();
+        state.setIntruderProgressSeconds(intruderSeconds % intruderRule.windowSeconds());
+        long intruders = 0;
+        for (long i = 0; i < windows; i++) {
+            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < intruderRule.chance()) intruders++;
+        }
+        var enemies = huntingGroundService.ground(region).enemies();
+        String intruderEnemyId = intruders > 0 && enemies != null && !enemies.isEmpty()
+                ? enemies.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(enemies.size())) : null;
+        long intruderMaterials = intruders * intruderRule.materials();
+
         PlayerSaveData updatedSave = currentSave;
-        if (goldGained > 0 || materialGained > 0 || stoneBreaks > 0) {
+        if (goldGained > 0 || materialGained > 0 || stoneBreaks > 0 || intruderMaterials > 0) {
             Map<String, Long> gained = new java.util.LinkedHashMap<>();
             if (goldGained > 0) gained.put(PlayerSaveService.GOLD_MATERIAL_ID, goldGained);
             if (materialGained > 0) gained.put(materialId, materialGained);
-            chestMaterials.forEach((id, amount) -> gained.merge(id, amount, Long::sum));
+            chestMaterials.forEach((id, amount) -> { if (amount > 0) gained.merge(id, amount, Long::sum); });
+            if (intruderMaterials > 0) gained.merge(materialId, intruderMaterials, Long::sum);
             updatedSave = playerSaveService.mutate(userId, save -> {
                 PlayerSaveData next = save.withMaterials(playerSaveService.mergeMaterials(save.materials(), gained));
                 if (!chestItems.isEmpty()) {
@@ -202,7 +218,10 @@ public class IdleIncomeService {
                 chestMaterials,
                 chestItems,
                 Math.floor(state.getStoneProgressMilli() * 1000.0 / perBreak) / 10.0,
-                stoneRate * 100.0 / huntingGroundService.catalog().stoneBreakSeconds()
+                stoneRate * 100.0 / huntingGroundService.catalog().stoneBreakSeconds(),
+                intruders,
+                intruderEnemyId,
+                intruderMaterials
         );
     }
 
@@ -279,7 +298,11 @@ public class IdleIncomeService {
             Map<String, Long> chestMaterials,
             Map<String, Integer> chestItems,
             double crackPercent,
-            double crackPercentPerSecond
+            double crackPercentPerSecond,
+            // 침입자: how many slipped out and were felled in this claim, one of them to show, their materials
+            long intruders,
+            String intruderEnemyId,
+            long intruderMaterials
     ) {
     }
 }

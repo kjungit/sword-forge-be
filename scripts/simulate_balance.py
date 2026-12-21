@@ -44,6 +44,7 @@ REGION_GROUNDS: Dict[int, Tuple[int, Optional[str]]] = {}
 UNDERPOWERED_FLOOR = 0.25
 STONE_BREAK_SECONDS = 600   # hunting_grounds.json stoneBreakSeconds
 CHEST_MATERIALS = 5         # region material per 봉인석 chest
+INTRUDER_MATERIALS_PER_SECOND = 0.2 * 2 / 60   # hunting_grounds.json intruder
 FORGE_BONUS = 0.002
 REGION_MATERIAL_BY_REGION: Dict[int, str] = {}
 # economy.json secondsPerEnhanceAnchors -> per-slot gold scale (server EconomyScaleService). Filled in main().
@@ -432,6 +433,7 @@ def wait_for_material(material_id: str, amount: int, materials: Counter, attack_
         return False
     # idle drops (1 per MATERIAL_SECONDS) plus the 봉인석 chest (CHEST_MATERIALS per STONE_BREAK_SECONDS), same speed
     per_second = material_rate(region, attack_power) * (1 / MATERIAL_SECONDS + CHEST_MATERIALS / STONE_BREAK_SECONDS)
+    per_second += INTRUDER_MATERIALS_PER_SECOND   # 침입자: chance x materials per window, whatever the sword
     seconds = math.ceil(short / per_second)
     clock.seconds += seconds
     materials[material_id] += short
@@ -896,6 +898,8 @@ def main() -> None:
     grounds = json.loads((ROOT / "src/main/resources/data/hunting_grounds.json").read_text(encoding="utf-8"))
     raids = json.loads((ROOT / "src/main/resources/data/raids.json").read_text(encoding="utf-8"))
     global STONE_BREAK_SECONDS, CHEST_MATERIALS
+    global INTRUDER_MATERIALS_PER_SECOND
+    INTRUDER_MATERIALS_PER_SECOND = grounds["intruder"]["chance"] * grounds["intruder"]["materials"] / grounds["intruder"]["windowSeconds"]
     STONE_BREAK_SECONDS = grounds["stoneBreakSeconds"]
     CHEST_MATERIALS = next(iter(grounds["grounds"][0]["chest"]["materials"].values()))
     UNDERPOWERED_FLOOR = grounds["underpoweredFloor"]

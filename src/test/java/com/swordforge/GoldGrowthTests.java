@@ -95,7 +95,9 @@ class GoldGrowthTests {
         IdleIncomeService.IdleClaimResult second = idleIncomeService.claim(userId);
         long next = progress % 30_000 + (long) Math.floor(second.strikes() * 1000.0 * rate);
         Assertions.assertEquals(next / 30_000, second.materialGained());
-        Assertions.assertEquals(first.materialGained() + second.materialGained(), second.totalMaterial());
+        // plus whatever intruders dropped (a 20% roll per minute)
+        Assertions.assertEquals(first.materialGained() + second.materialGained() + first.intruderMaterials() + second.intruderMaterials(),
+                second.totalMaterial());
     }
 
     @Test

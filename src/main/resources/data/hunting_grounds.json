@@ -1,10 +1,15 @@
 {
-  "_comment": "plan/04 사냥터 (draft). recommended attack = the region's raid boss reference sword; region N opens on stage 1 of the region N-1 boss. 봉인석 균열: 100% every stoneBreakSeconds at speed 1 (weakness x1.3, below the recommended attack slower); each break gives the ground's chest.",
+  "_comment": "plan/04 사냥터 (draft). recommended attack = the region's raid boss reference sword; region N opens on stage 1 of the region N-1 boss. 봉인석 균열: 100% every stoneBreakSeconds at speed 1 (weakness x1.3, below the recommended attack slower); each break gives the ground's chest. 침입자: one roll per intruder.windowSeconds of idle; each intruder gives intruder.materials of the region material.",
   "maxOfflineHours": 8,
   "materialSeconds": 30,
   "weaknessMaterialBonus": 0.3,
   "underpoweredFloor": 0.25,
   "stoneBreakSeconds": 600,
+  "intruder": {
+    "windowSeconds": 60,
+    "chance": 0.2,
+    "materials": 2
+  },
   "grounds": [
     {
       "region": 1,
@@ -19,7 +24,12 @@
         "chances": {
           "refine_scroll_normal": 0.5
         }
-      }
+      },
+      "enemies": [
+        "dust_wraith",
+        "pickaxe_skeleton",
+        "boulder_toad"
+      ]
     },
     {
       "region": 2,
@@ -34,7 +44,12 @@
         "chances": {
           "evolution_fixed_stone": 0.2
         }
-      }
+      },
+      "enemies": [
+        "ember_bat",
+        "charcoal_golem",
+        "scorched_miner_ghost"
+      ]
     },
     {
       "region": 3,
@@ -49,7 +64,12 @@
         "chances": {
           "refine_scroll_rare": 0.5
         }
-      }
+      },
+      "enemies": [
+        "frost_frog",
+        "reed_specter",
+        "ice_heron"
+      ]
     },
     {
       "region": 4,
@@ -64,7 +84,12 @@
         "chances": {
           "refine_scroll_rare": 0.25
         }
-      }
+      },
+      "enemies": [
+        "bamboo_revenant",
+        "lantern_goblin",
+        "black_shoot_beast"
+      ]
     },
     {
       "region": 5,
@@ -79,7 +104,12 @@
         "chances": {
           "refine_scroll_epic": 0.5
         }
-      }
+      },
+      "enemies": [
+        "coral_soldier",
+        "ghost_jellyfish",
+        "pearl_clam_beast"
+      ]
     },
     {
       "region": 6,
@@ -94,7 +124,12 @@
         "chances": {
           "black_jade_heart": 0.2
         }
-      }
+      },
+      "enemies": [
+        "rusted_armor_wraith",
+        "lodestone_spider",
+        "chain_serpent"
+      ]
     },
     {
       "region": 7,
@@ -109,7 +144,12 @@
         "chances": {
           "refine_scroll_legendary": 0.5
         }
-      }
+      },
+      "enemies": [
+        "stardust_sprite",
+        "meteor_tortoise",
+        "astrolabe_puppet"
+      ]
     },
     {
       "region": 8,
@@ -124,7 +164,12 @@
         "chances": {
           "refine_scroll_legendary": 0.25
         }
-      }
+      },
+      "enemies": [
+        "abyss_tendril",
+        "seal_gnawing_ghoul",
+        "corrupted_guardian"
+      ]
     }
   ]
 }

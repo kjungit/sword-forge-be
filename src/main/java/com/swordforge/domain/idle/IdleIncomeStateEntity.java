@@ -28,6 +28,11 @@ public class IdleIncomeStateEntity {
     @org.hibernate.annotations.ColumnDefault("0")
     private long stoneProgressMilli;
 
+    /** 침입자: idle seconds toward the next intruder roll (carried between claims). */
+    @Column(name = "intruder_progress_seconds", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long intruderProgressSeconds;
+
     /** The hunting ground the sword strikes (plan/04 사냥터). */
     @Column(name = "region", nullable = false)
     @org.hibernate.annotations.ColumnDefault("1")
@@ -67,6 +72,14 @@ public class IdleIncomeStateEntity {
 
     public void setStoneProgressMilli(long value) {
         this.stoneProgressMilli = value;
+    }
+
+    public long getIntruderProgressSeconds() {
+        return intruderProgressSeconds;
+    }
+
+    public void setIntruderProgressSeconds(long value) {
+        this.intruderProgressSeconds = value;
     }
 
     public int getRegion() {

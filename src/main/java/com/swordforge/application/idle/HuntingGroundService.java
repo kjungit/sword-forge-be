@@ -114,10 +114,15 @@ public class HuntingGroundService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Catalog(int maxOfflineHours, int materialSeconds, double weaknessMaterialBonus, double underpoweredFloor,
-                          int stoneBreakSeconds, List<Ground> grounds) {
+                          int stoneBreakSeconds, Intruder intruder, List<Ground> grounds) {
     }
 
-    public record Ground(int region, String nameKo, String weakness, String unlockBossId, String materialId, Chest chest) {
+    public record Ground(int region, String nameKo, String weakness, String unlockBossId, String materialId, Chest chest,
+                         List<String> enemies) {
+    }
+
+    /** 침입자: one roll per windowSeconds of idle at chance; each gives materials of the region material. */
+    public record Intruder(int windowSeconds, double chance, int materials) {
     }
 
     /** 봉인석 상자: materials every break, plus rewards by chance (items or materials). */
