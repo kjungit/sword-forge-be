@@ -1,6 +1,5 @@
 package com.swordforge.application.raid;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swordforge.application.codex.CodexService;
 import com.swordforge.application.economy.EconomyLogService;
@@ -108,22 +107,27 @@ public class RaidService {
         return catalog;
     }
 
+    /** How many swords the status offers for each phase of a phased boss. */
+    private static final int PHASE_CANDIDATES = 6;
+
     // ------------------------------------------------------------ status
 
     public RaidStatus status(String userId) {
         PlayerSaveData save = playerSaveService.getOrCreate(userId);
         String weekly = minigameService.weeklyBoss(clock.instant());
-        Stats stats = stats(userId, save);
+        double codexBonus = codexService.bonuses(userId).raidAttackPercent();
+        Stats stats = stats(save.require(save.equippedInstanceId()), codexBonus);
         List<BossStatus> bosses = new ArrayList<>();
         for (int i = 0; i < catalog.bosses().size(); i++) {
             RaidCatalog.Boss boss = catalog.bosses().get(i);
             RaidRecordEntity record = record(userId, boss.id());
             int next = record.getHighestCleared() + 1;
-            double[] perPhase = damagePerPhase(boss, stats);
+            double[] perPhase = damagePerPhase(boss, lineup(boss, stats));
             bosses.add(new BossStatus(boss.id(), boss.nameKo(), boss.titleKo(), boss.region(), boss.weakness(),
                     boss.phases() == null ? List.of() : boss.phases(), unlocked(userId, i), record.getHighestCleared(), next,
                     RaidRules.stageHp(stageOneHp(boss), catalog.stageHpGrowth(), next), record.getBestStage(),
-                    record.getBestChests(), boss.id().equals(weekly), (long) Math.floor(perPhase[0])));
+                    record.getBestChests(), boss.id().equals(weekly), (long) Math.floor(perPhase[0]),
+                    phaseCandidates(boss, save, codexBonus)));
         }
         return new RaidStatus(bosses, entriesLeft(userId), catalog.dailyEntries(), weekly);
     }
@@ -143,18 +147,44 @@ public class RaidService {
 
     @Transactional
     public Start start(String userId, String bossId) {
+        return start(userId, bossId, null);
+    }
+
+    /**
+     * {@code phaseSwords}: for a boss with phases (무명), the sword instance for each phase; null or 0 in a place
+     * means the equipped sword. Other bosses do not take a line-up.
+     */
+    @Transactional
+    public Start start(String userId, String bossId, List<Long> phaseSwords) {
         int index = indexOf(bossId);
         RaidCatalog.Boss boss = catalog.bosses().get(index);
         if (!unlocked(userId, index)) {
             throw new IllegalArgumentException("raid boss is locked: " + bossId);
         }
-        useEntry(userId);
         PlayerSaveData save = playerSaveService.getOrCreate(userId);
-        Stats stats = stats(userId, save);
+        double codexBonus = codexService.bonuses(userId).raidAttackPercent();
+        Stats equipped = stats(save.require(save.equippedInstanceId()), codexBonus);
+        List<Stats> lineup = lineup(boss, equipped);
+        if (phaseSwords != null && !phaseSwords.isEmpty()) {
+            if (boss.phases() == null || boss.phases().isEmpty()) {
+                throw new IllegalArgumentException("raid boss has no phases: " + bossId);
+            }
+            if (phaseSwords.size() != boss.phases().size()) {
+                throw new IllegalArgumentException("phaseSwords needs " + boss.phases().size() + " swords");
+            }
+            lineup = new ArrayList<>();
+            for (Long instanceId : phaseSwords) {
+                lineup.add(instanceId == null || instanceId == 0L ? equipped : stats(save.require(instanceId), codexBonus));
+            }
+        }
+        useEntry(userId);
+        // rewards follow the most advanced sword in the line-up (the smallest economy scale)
+        Stats stats = lineup.stream().min(java.util.Comparator.comparingDouble(s -> economyScaleService.scale(s.weaponId())))
+                .orElse(equipped);
         int startStage = record(userId, bossId).getHighestCleared() + 1;
         RaidSessionEntity session = new RaidSessionEntity(userId, bossId, random.nextLong(), startStage, clock.instant());
-        RaidRules.Params params = params(boss, stats, startStage);
-        session.setDetailsJson(write(Map.of("stats", stats)));
+        RaidRules.Params params = params(boss, lineup, startStage);
+        session.setDetailsJson(write(Map.of("stats", stats, "lineup", lineup)));
         sessionRepository.save(session);
         RaidRules.Outcome preview = RaidRules.run(params, session.getSeed(), Set.of());
         List<Long> weakTimes = RaidRules.weakTicks(params).stream().map(t -> RaidRules.tickTime(params, t)).toList();
@@ -165,7 +195,7 @@ public class RaidService {
         }
         return new Start(session.getSessionId(), bossId, startStage, stageHps.get(0), stageHps,
                 catalog.battleSeconds() * 1000L, weakTimes, catalog.weakPointWindowMs(), preview.hits(),
-                stats.weaponId(), entriesLeft(userId));
+                stats.weaponId(), entriesLeft(userId), phaseSwordViews(boss, lineup));
     }
 
     @Transactional
@@ -182,7 +212,8 @@ public class RaidService {
         }
         RaidCatalog.Boss boss = catalog.bosses().get(indexOf(session.getBossId()));
         Stats stats = readStats(session);
-        RaidRules.Params params = params(boss, stats, session.getStartStage());
+        List<Stats> lineup = readLineup(session, boss, stats);
+        RaidRules.Params params = params(boss, lineup, session.getStartStage());
         // taps later than real time (+2 s) are ignored; one per weak point window
         long elapsed = Duration.between(session.getCreatedAt(), now).toMillis() + 2000;
         Set<Integer> tapped = new HashSet<>();
@@ -218,7 +249,7 @@ public class RaidService {
         Reward total = reward.plus(firstClear);
         PlayerSaveData updated = grant(userId, "raid_" + boss.id(), sessionId, total);
         session.setFinishedAt(now);
-        session.setDetailsJson(write(Map.of("stats", stats, "tapped", tapped, "chests", chests, "cleared", outcome.cleared(),
+        session.setDetailsJson(write(Map.of("stats", stats, "lineup", lineup, "tapped", tapped, "chests", chests, "cleared", outcome.cleared(),
                 "finalStage", outcome.finalStage(), "totalDamage", outcome.totalDamage())));
         sessionRepository.save(session);
         return new Finish(sessionId, boss.id(), outcome.hits(), outcome.cleared(), firstCleared, outcome.finalStage(),
@@ -248,7 +279,10 @@ public class RaidService {
 
     /** The sword's raid numbers at the moment of starting (kept with the session). */
     Stats stats(String userId, PlayerSaveData save) {
-        WeaponInstance sword = save.require(save.equippedInstanceId());
+        return stats(save.require(save.equippedInstanceId()), codexService.bonuses(userId).raidAttackPercent());
+    }
+
+    private Stats stats(WeaponInstance sword, double codexRaidAttackPercent) {
         WeaponDefinition weapon = weaponCatalogService.findById(sword.weaponId());
         String form = sword.form();
         double keen = optionCatalogService.total(weapon.id(), form, sword.options(), "attack_percent");
@@ -256,28 +290,81 @@ public class RaidService {
         double lethal = optionCatalogService.total(weapon.id(), form, sword.options(), "crit_damage_percent");
         double sealbreak = optionCatalogService.total(weapon.id(), form, sword.options(), "boss_damage_percent");
         double resonance = optionCatalogService.total(weapon.id(), form, sword.options(), "weakness_damage_percent");
-        double raidBonus = formService.form(form).raidAttackPercent() + codexService.bonuses(userId).raidAttackPercent();
+        double raidBonus = formService.form(form).raidAttackPercent() + codexRaidAttackPercent;
         double attack = weapon.attackPower() * (1 + keen / 100.0) * (1 + raidBonus / 100.0) * (1 + sealbreak / 100.0);
         return new Stats(weapon.id(), WeaponIds.lineageOf(weapon.id()), attack,
-                Math.min(1.0, catalog.critChance() + insight / 100.0), catalog.critDamage() + lethal / 100.0, resonance);
+                Math.min(1.0, catalog.critChance() + insight / 100.0), catalog.critDamage() + lethal / 100.0, resonance,
+                sword.instanceId(), form);
     }
 
-    private double[] damagePerPhase(RaidCatalog.Boss boss, Stats stats) {
-        List<String> phases = boss.phases() != null && !boss.phases().isEmpty()
+    /** The weakness of each phase; bosses without phases have one. */
+    private static List<String> phasesOf(RaidCatalog.Boss boss) {
+        return boss.phases() != null && !boss.phases().isEmpty()
                 ? boss.phases()
                 : java.util.Collections.singletonList(boss.weakness());
+    }
+
+    /** One sword for every phase. */
+    private static List<Stats> lineup(RaidCatalog.Boss boss, Stats stats) {
+        return java.util.Collections.nCopies(phasesOf(boss).size(), stats);
+    }
+
+    private double phaseDamage(String weakness, Stats stats) {
+        boolean weak = weakness != null && weakness.equals(stats.lineage());
+        return stats.attack() * (weak ? 1 + catalog.weaknessBonus() + stats.resonancePercent() / 100.0 : 1.0);
+    }
+
+    private double[] damagePerPhase(RaidCatalog.Boss boss, List<Stats> lineup) {
+        List<String> phases = phasesOf(boss);
         double[] result = new double[phases.size()];
         for (int i = 0; i < phases.size(); i++) {
-            boolean weak = phases.get(i) != null && phases.get(i).equals(stats.lineage());
-            result[i] = stats.attack() * (weak ? 1 + catalog.weaknessBonus() + stats.resonancePercent() / 100.0 : 1.0);
+            result[i] = phaseDamage(phases.get(i), lineup.get(i));
         }
         return result;
     }
 
-    private RaidRules.Params params(RaidCatalog.Boss boss, Stats stats, int startStage) {
+    private RaidRules.Params params(RaidCatalog.Boss boss, List<Stats> lineup, int startStage) {
         return new RaidRules.Params(startStage, stageOneHp(boss), catalog.stageHpGrowth(), catalog.battleSeconds(),
-                catalog.hitsPerSecond(), catalog.weakPointEverySeconds(), stats.critChance(), stats.critDamage(),
-                damagePerPhase(boss, stats));
+                catalog.hitsPerSecond(), catalog.weakPointEverySeconds(),
+                lineup.stream().mapToDouble(Stats::critChance).toArray(),
+                lineup.stream().mapToDouble(Stats::critDamage).toArray(),
+                damagePerPhase(boss, lineup));
+    }
+
+    private List<PhaseSword> phaseSwordViews(RaidCatalog.Boss boss, List<Stats> lineup) {
+        List<String> phases = phasesOf(boss);
+        List<PhaseSword> result = new ArrayList<>();
+        for (int i = 0; i < phases.size(); i++) {
+            Stats s = lineup.get(i);
+            result.add(phaseSword(phases.get(i), s));
+        }
+        return result;
+    }
+
+    private PhaseSword phaseSword(String weakness, Stats s) {
+        return new PhaseSword(weakness, s.instanceId(), s.weaponId(), weaponCatalogService.findById(s.weaponId()).nameKo(),
+                s.form(), (long) Math.floor(phaseDamage(weakness, s)), weakness != null && weakness.equals(s.lineage()));
+    }
+
+    /**
+     * For a boss with phases: the player's strongest swords for each phase (hit before crits), best first.
+     * The client offers these when lining up; empty for other bosses.
+     */
+    private List<List<PhaseSword>> phaseCandidates(RaidCatalog.Boss boss, PlayerSaveData save, double codexBonus) {
+        if (boss.phases() == null || boss.phases().isEmpty()) {
+            return List.of();
+        }
+        List<Stats> all = save.weapons().stream().map(w -> stats(w, codexBonus)).toList();
+        List<List<PhaseSword>> result = new ArrayList<>();
+        for (String weakness : boss.phases()) {
+            result.add(all.stream()
+                    .sorted(java.util.Comparator.comparingDouble((Stats s) -> -phaseDamage(weakness, s))
+                            .thenComparingLong(Stats::instanceId))
+                    .limit(PHASE_CANDIDATES)
+                    .map(s -> phaseSword(weakness, s))
+                    .toList());
+        }
+        return result;
     }
 
     public double stageOneHp(RaidCatalog.Boss boss) {
@@ -417,8 +504,24 @@ public class RaidService {
 
     private Stats readStats(RaidSessionEntity session) {
         try {
-            Map<String, Stats> details = objectMapper.readValue(session.getDetailsJson(), new TypeReference<Map<String, Stats>>() {});
-            return details.get("stats");
+            return objectMapper.treeToValue(objectMapper.readTree(session.getDetailsJson()).get("stats"), Stats.class);
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /** The line-up kept at start; sessions from before line-ups fight with one sword. */
+    private List<Stats> readLineup(RaidSessionEntity session, RaidCatalog.Boss boss, Stats fallback) {
+        try {
+            var node = objectMapper.readTree(session.getDetailsJson()).get("lineup");
+            if (node == null || !node.isArray() || node.size() != phasesOf(boss).size()) {
+                return lineup(boss, fallback);
+            }
+            List<Stats> result = new ArrayList<>();
+            for (var one : node) {
+                result.add(objectMapper.treeToValue(one, Stats.class));
+            }
+            return result;
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
         }
@@ -427,7 +530,12 @@ public class RaidService {
     // ------------------------------------------------------------ records
 
     public record Stats(String weaponId, String lineage, double attack, double critChance, double critDamage,
-                        double resonancePercent) {
+                        double resonancePercent, long instanceId, String form) {
+    }
+
+    /** A sword in a phase: weakness is the phase's weak lineage, hitDamage the hit before crits, weak whether it hits the weakness. */
+    public record PhaseSword(String weakness, long instanceId, String weaponId, String nameKo, String form,
+                             long hitDamage, boolean weak) {
     }
 
     public record Reward(Map<String, Long> materials, Map<String, Integer> items) {
@@ -444,7 +552,7 @@ public class RaidService {
 
     public record BossStatus(String id, String nameKo, String titleKo, int region, String weakness, List<String> phases,
                              boolean unlocked, int highestCleared, int nextStage, long nextStageHp, int bestStage,
-                             int bestChests, boolean weekly, long hitDamage) {
+                             int bestChests, boolean weekly, long hitDamage, List<List<PhaseSword>> phaseCandidates) {
     }
 
     public record RaidStatus(List<BossStatus> bosses, int entriesLeft, int dailyEntries, String weeklyBoss) {
@@ -452,7 +560,8 @@ public class RaidService {
 
     public record Start(String sessionId, String bossId, int startStage, long stageHp, List<Long> stageHps, long battleMs,
                         List<Long> weakPointTimes,
-                        int weakPointWindowMs, List<RaidRules.Hit> hits, String weaponId, int entriesLeft) {
+                        int weakPointWindowMs, List<RaidRules.Hit> hits, String weaponId, int entriesLeft,
+                        List<PhaseSword> phaseSwords) {
     }
 
     public record Finish(String sessionId, String bossId, List<RaidRules.Hit> hits, List<Integer> cleared,

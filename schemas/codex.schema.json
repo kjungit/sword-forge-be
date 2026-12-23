@@ -137,6 +137,10 @@
           "idleGoldPercent": {
             "type": "number",
             "minimum": 0
+          },
+          "storageSlots": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

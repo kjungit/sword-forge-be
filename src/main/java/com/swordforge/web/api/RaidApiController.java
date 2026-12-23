@@ -5,6 +5,7 @@ import com.swordforge.common.api.ApiResponse;
 import com.swordforge.common.security.RequestUserGuard;
 import com.swordforge.domain.raid.RaidCatalog;
 import com.swordforge.web.dto.RaidFinishRequest;
+import com.swordforge.web.dto.RaidStartRequest;
 import com.swordforge.web.dto.RaidUserRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,9 +41,9 @@ public class RaidApiController {
     }
 
     @PostMapping("/{bossId}/start")
-    public ApiResponse<RaidService.Start> start(@PathVariable String bossId, @Valid @RequestBody RaidUserRequest request) {
+    public ApiResponse<RaidService.Start> start(@PathVariable String bossId, @Valid @RequestBody RaidStartRequest request) {
         requestUserGuard.requireSelfOrAdmin(request.userId());
-        return ApiResponse.ok(raidService.start(request.userId(), bossId));
+        return ApiResponse.ok(raidService.start(request.userId(), bossId, request.phaseSwords()));
     }
 
     @PostMapping("/finish")

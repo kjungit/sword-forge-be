@@ -18,11 +18,31 @@ public final class RaidRules {
     private RaidRules() {
     }
 
+    /** The crit arrays follow damagePerPhase (one sword per phase when the player lines up several). */
     public record Params(int startStage, double stageOneHp, double stageHpGrowth, int battleSeconds, int hitsPerSecond,
-                         int weakPointEverySeconds, double critChance, double critDamage, double[] damagePerPhase) {
+                         int weakPointEverySeconds, double[] critChancePerPhase, double[] critDamagePerPhase,
+                         double[] damagePerPhase) {
+
+        /** One sword for every phase. */
+        public Params(int startStage, double stageOneHp, double stageHpGrowth, int battleSeconds, int hitsPerSecond,
+                      int weakPointEverySeconds, double critChance, double critDamage, double[] damagePerPhase) {
+            this(startStage, stageOneHp, stageHpGrowth, battleSeconds, hitsPerSecond, weakPointEverySeconds,
+                    filled(damagePerPhase.length, critChance), filled(damagePerPhase.length, critDamage), damagePerPhase);
+        }
+
+        private static double[] filled(int length, double value) {
+            double[] result = new double[length];
+            java.util.Arrays.fill(result, value);
+            return result;
+        }
     }
 
-    public record Hit(long t, long damage, boolean crit, boolean weak, int stage, boolean killed) {
+    /**
+     * phase: 0-based third of the stage HP the hit landed in (always 0 for bosses without phases).
+     * tapDamage: what this hit deals when its weak point is tapped (the same as damage for other hits), so the
+     * client can keep its HP bar right while the battle plays.
+     */
+    public record Hit(long t, long damage, boolean crit, boolean weak, int stage, boolean killed, int phase, long tapDamage) {
     }
 
     public record Outcome(List<Hit> hits, List<Integer> cleared, int finalStage, long finalDealt, long finalHp,
@@ -59,18 +79,21 @@ public final class RaidRules {
         int tapped = 0;
         int ticks = p.battleSeconds() * p.hitsPerSecond();
         for (int tick = 1; tick <= ticks; tick++) {
-            boolean critRoll = random.nextDouble() < p.critChance();
+            int phase = (int) Math.min(p.damagePerPhase().length - 1, Math.floor(dealt * (double) p.damagePerPhase().length / hp));
+            boolean critRoll = random.nextDouble() < p.critChancePerPhase()[phase];
             boolean isWeak = weak.contains(tick);
             boolean tap = isWeak && tappedTicks.contains(tick);
             if (tap) tapped++;
             boolean crit = critRoll || tap;
-            int phase = (int) Math.min(p.damagePerPhase().length - 1, Math.floor(dealt * (double) p.damagePerPhase().length / hp));
-            long damage = (long) Math.floor(p.damagePerPhase()[phase] * (crit ? p.critDamage() : 1.0));
+            long damage = (long) Math.floor(p.damagePerPhase()[phase] * (crit ? p.critDamagePerPhase()[phase] : 1.0));
             damage = Math.max(1, damage);
             dealt += damage;
             total += damage;
             boolean killed = dealt >= hp;
-            hits.add(new Hit(tickTime(p, tick), damage, crit, isWeak, stage, killed));
+            long tapDamage = isWeak
+                    ? Math.max(1, (long) Math.floor(p.damagePerPhase()[phase] * p.critDamagePerPhase()[phase]))
+                    : damage;
+            hits.add(new Hit(tickTime(p, tick), damage, crit, isWeak, stage, killed, phase, tapDamage));
             if (killed) {
                 cleared.add(stage);
                 stage++;

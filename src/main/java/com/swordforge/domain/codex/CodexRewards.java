@@ -17,7 +17,8 @@ public record CodexRewards(
     public record EntryReward(double goldCostMultiplier, Map<String, Integer> items) {
     }
 
-    public record Milestone(int percent, Map<String, Integer> items, Double idleGoldPercent) {
+    /** storageSlots: sword storage slots added for good when the milestone is claimed. */
+    public record Milestone(int percent, Map<String, Integer> items, Double idleGoldPercent, Integer storageSlots) {
     }
 
     public record Caps(double raidAttackPercent, double idleGoldPercent) {

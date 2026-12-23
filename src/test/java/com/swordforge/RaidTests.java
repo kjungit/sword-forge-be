@@ -43,6 +43,7 @@ class RaidTests {
     @Autowired private PlayerSaveService playerSaveService;
     @Autowired private WeaponStorageService weaponStorageService;
     @Autowired private MockMvc mockMvc;
+    @Autowired private com.swordforge.domain.raid.RaidRecordRepository raidRecordRepository;
     @Autowired private com.swordforge.application.economy.EconomyScaleService economyScaleService;
 
     @BeforeEach
@@ -163,6 +164,63 @@ class RaidTests {
         mockMvc.perform(post("/api/v1/raids/nobody/start").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":\"" + u + "\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theUnnamedBossTakesOneSwordPerPhase() {
+        String u = "raid-phases";
+        equip(u, "ember_legendary_04");
+        equip(u, "thunder_legendary_04");
+        equip(u, "jade_legendary_04");                                           // equipped last
+        // 무명 opens after 성혼 stage 1
+        var opened = new com.swordforge.domain.raid.RaidRecordEntity(u, "seonghon");
+        opened.setHighestCleared(1);
+        raidRecordRepository.save(opened);
+        PlayerSaveData save = playerSaveService.getOrCreate(u);
+        long jade = save.equippedInstanceId();
+        long ember = save.weapons().stream().filter(w -> w.weaponId().equals("ember_legendary_04")).findFirst().orElseThrow().instanceId();
+        long thunder = save.weapons().stream().filter(w -> w.weaponId().equals("thunder_legendary_04")).findFirst().orElseThrow().instanceId();
+
+        // the status offers the best swords for each phase
+        var boss = raidService.status(u).bosses().get(7);
+        Assertions.assertEquals(List.of("jade", "ember", "thunder"), boss.phases());
+        Assertions.assertEquals(3, boss.phaseCandidates().size());
+        Assertions.assertEquals(jade, boss.phaseCandidates().get(0).get(0).instanceId());
+        Assertions.assertEquals(ember, boss.phaseCandidates().get(1).get(0).instanceId());
+        Assertions.assertEquals(thunder, boss.phaseCandidates().get(2).get(0).instanceId());
+        long weakHit = boss.phaseCandidates().get(0).get(0).hitDamage();
+        Assertions.assertTrue(raidService.status(u).bosses().get(0).phaseCandidates().isEmpty());
+
+        // bad line-ups are refused before an entry is used
+        Assertions.assertThrows(IllegalArgumentException.class, () -> raidService.start(u, "stonehead", List.of(jade)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> raidService.start(u, "mumyeong", List.of(jade, ember)));
+        Assertions.assertThrows(RuntimeException.class, () -> raidService.start(u, "mumyeong", List.of(jade, ember, 999_999L)));
+        Assertions.assertEquals(3, raidService.entriesLeft(u));
+
+        // one sword: only the jade phase is a weakness
+        RaidService.Start single = raidService.start(u, "mumyeong");
+        Assertions.assertEquals(List.of(jade, jade, jade), single.phaseSwords().stream().map(RaidService.PhaseSword::instanceId).toList());
+        Assertions.assertTrue(single.phaseSwords().get(1).hitDamage() < weakHit);
+        // a sword for each phase: every phase hits the weakness
+        RaidService.Start lined = raidService.start(u, "mumyeong", java.util.Arrays.asList(null, ember, thunder));
+        Assertions.assertEquals(List.of(jade, ember, thunder), lined.phaseSwords().stream().map(RaidService.PhaseSword::instanceId).toList());
+        Assertions.assertEquals("ember_legendary_04", lined.phaseSwords().get(1).weaponId());
+        for (RaidRules.Hit hit : lined.hits()) {
+            // each phase hits with its own sword (its options change the crit damage, so crits only need to be higher)
+            long plain = lined.phaseSwords().get(hit.phase()).hitDamage();
+            if (hit.crit()) Assertions.assertTrue(hit.damage() >= plain * 1.5 - 1);
+            else Assertions.assertEquals(plain, hit.damage());
+            Assertions.assertTrue(hit.weak() ? hit.tapDamage() >= plain * 1.5 - 1 : hit.tapDamage() == hit.damage());
+        }
+        Assertions.assertEquals(Set.of(0, 1, 2), lined.hits().stream().map(RaidRules.Hit::phase).collect(java.util.stream.Collectors.toSet()));
+        long singleTotal = single.hits().stream().mapToLong(RaidRules.Hit::damage).sum();
+        long linedTotal = lined.hits().stream().mapToLong(RaidRules.Hit::damage).sum();
+        Assertions.assertTrue(linedTotal > singleTotal, linedTotal + " > " + singleTotal);
+
+        // the finish replays the same line-up
+        clock.advance(Duration.ofSeconds(31));
+        RaidService.Finish finish = raidService.finish(u, lined.sessionId(), List.of());
+        Assertions.assertEquals(linedTotal, finish.totalDamage());
     }
 
     private void equip(String userId, String weaponId) {

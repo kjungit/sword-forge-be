@@ -147,7 +147,7 @@ public class CodexService {
         Reward reward = entryReward(id, form);
         entry.setClaimed(true);
         entryRepository.save(entry);
-        return grant(userId, "codex_entry", id + "/" + form, reward);
+        return grant(userId, "codex_entry", id + "/" + form, reward, 0);
     }
 
     @Transactional
@@ -165,7 +165,7 @@ public class CodexService {
             throw new IllegalArgumentException("codex reward already claimed: " + milestoneId);
         }
         milestoneRepository.save(new CodexMilestoneEntity(userId, milestoneId, clock.instant()));
-        return grant(userId, "codex_milestone", milestoneId, new Reward(0L, milestone.items()));
+        return grant(userId, "codex_milestone", milestoneId, new Reward(0L, milestone.items()), milestone.storageSlots());
     }
 
     /** Claims every waiting cell and milestone reward at once. */
@@ -175,6 +175,7 @@ public class CodexService {
         long gold = 0;
         Map<String, Integer> items = new LinkedHashMap<>();
         int count = 0;
+        int slots = 0;
         for (CodexEntryEntity entry : entryRepository.findByUserId(userId)) {
             if (entry.isClaimed()) {
                 continue;
@@ -191,6 +192,7 @@ public class CodexService {
                 if (milestone.reached() && !milestone.claimed()) {
                     milestoneRepository.save(new CodexMilestoneEntity(userId, milestone.id(), clock.instant()));
                     milestone.items().forEach((k, v) -> items.merge(k, v, Integer::sum));
+                    slots += milestone.storageSlots();
                     count++;
                 }
             }
@@ -198,8 +200,8 @@ public class CodexService {
         if (count == 0) {
             throw new IllegalArgumentException("no codex reward to claim");
         }
-        Claim claim = grant(userId, "codex_all", "all", new Reward(gold, items));
-        return new Claim(claim.gold(), claim.items(), count);
+        Claim claim = grant(userId, "codex_all", "all", new Reward(gold, items), slots);
+        return new Claim(claim.gold(), claim.items(), count, claim.storageSlots(), claim.storageCapacity());
     }
 
     /** Gold (the slot's enhance cost × the form's multiplier) and items for one cell. */
@@ -218,9 +220,12 @@ public class CodexService {
         return new Reward(gold, reward.items());
     }
 
-    private Claim grant(String userId, String type, String reference, Reward reward) {
+    private Claim grant(String userId, String type, String reference, Reward reward, int storageSlots) {
         PlayerSaveData updated = playerSaveService.mutate(userId, save -> {
             PlayerSaveData next = save;
+            if (storageSlots > 0) {
+                next = next.withStorage(next.storage().withBonusSlots(next.storage().bonusSlots() + storageSlots));
+            }
             if (reward.gold() > 0) {
                 next = next.withMaterials(playerSaveService.mergeMaterials(next.materials(),
                         Map.of(PlayerSaveService.GOLD_MATERIAL_ID, reward.gold())));
@@ -240,7 +245,8 @@ public class CodexService {
             economyLogService.logSpecialItemDeltas(userId, type, reference, reward.items(), updated.specialItems(),
                     Map.of("reference", reference));
         }
-        return new Claim(reward.gold(), reward.items(), 1);
+        return new Claim(reward.gold(), reward.items(), 1, storageSlots,
+                com.swordforge.application.weapon.StorageCapacityService.capacityOf(updated.storage()));
     }
 
     private CodexStatus build(String userId) {
@@ -284,7 +290,7 @@ public class CodexService {
                 boolean reached = registered >= need;
                 if (reached && m.idleGoldPercent() != null) idleGold += m.idleGoldPercent();
                 milestones.add(new MilestoneStatus(id, m.percent(), need, reached, claimedMilestones.contains(id),
-                        m.items(), m.idleGoldPercent()));
+                        m.items(), m.idleGoldPercent(), m.storageSlots() == null ? 0 : m.storageSlots()));
             }
             lineages.add(new LineageProgress(lineage, registered, total, milestones));
         }
@@ -308,7 +314,7 @@ public class CodexService {
     }
 
     public record MilestoneStatus(String id, int percent, int need, boolean reached, boolean claimed,
-                                  Map<String, Integer> items, Double idleGoldPercent) {
+                                  Map<String, Integer> items, Double idleGoldPercent, int storageSlots) {
     }
 
     public record EntryView(String weaponId, String form, String firstAt, boolean claimed, Reward reward) {
@@ -317,7 +323,8 @@ public class CodexService {
     public record Reward(long gold, Map<String, Integer> items) {
     }
 
-    public record Claim(long gold, Map<String, Integer> items, int count) {
+    /** storageSlots: slots added by this claim; storageCapacity: the capacity after it. */
+    public record Claim(long gold, Map<String, Integer> items, int count, int storageSlots, int storageCapacity) {
     }
 
     /** exchangeDiscountBundles: "{lineage}_{grade}" whose exchange costs are lower by exchangeDiscount. */

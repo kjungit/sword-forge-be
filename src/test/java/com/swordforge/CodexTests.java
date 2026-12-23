@@ -30,6 +30,7 @@ class CodexTests {
     @Autowired private PlayerSaveService playerSaveService;
     @Autowired private WeaponCatalogService weaponCatalogService;
     @Autowired private MockMvc mockMvc;
+    @Autowired private com.swordforge.application.shop.WeaponPurchaseService weaponPurchaseService;
 
     @Test
     void ownedSwordsAndRollsRegisterCells() {
@@ -84,6 +85,9 @@ class CodexTests {
 
         CodexService.Claim quarter = codexService.claimMilestone(u, "jade_25");
         Assertions.assertEquals(2, quarter.items().get("option_lock_seal"));
+        // each milestone also adds 5 sword storage slots (base 30)
+        Assertions.assertEquals(5, quarter.storageSlots());
+        Assertions.assertEquals(35, quarter.storageCapacity());
         Assertions.assertThrows(IllegalArgumentException.class, () -> codexService.claimMilestone(u, "jade_25"));
 
         // everything else at once: 80 cells + 50/75/100
@@ -91,8 +95,40 @@ class CodexTests {
         Assertions.assertEquals(83, all.count());
         Assertions.assertEquals(1, all.items().get("form_select_ticket"));
         Assertions.assertEquals(1, all.items().get("legendary_protection_ticket"));
+        Assertions.assertEquals(15, all.storageSlots());
+        Assertions.assertEquals(50, all.storageCapacity());
+        Assertions.assertEquals(15 + 5, playerSaveService.getOrCreate(u).storage().bonusSlots());
         Assertions.assertEquals(0, codexService.status(u).claimable());
         Assertions.assertThrows(IllegalArgumentException.class, () -> codexService.claimAll(u));
+    }
+
+    @Test
+    void aFullGradeBundleLowersTheExchangeCost() {
+        String u = "codex-discount";
+        playerSaveService.getOrCreate(u);
+        // before: full price
+        var before = weaponPurchaseService.preview(u, "jade_normal_05");
+        Assertions.assertEquals(0.0, before.discount());
+        Assertions.assertEquals(8, before.cost().get("cracked_iron_piece"));
+        for (WeaponDefinition weapon : weaponCatalogService.findByLineage("jade")) {
+            if (weapon.grade().code().equals("normal")) codexService.register(u, weapon.id(), "base");
+        }
+        var after = weaponPurchaseService.preview(u, "jade_normal_05");
+        Assertions.assertEquals(0.1, after.discount(), 1e-9);
+        Assertions.assertEquals(7, after.cost().get("cracked_iron_piece"));     // 8 × 0.9 = 7.2
+        Assertions.assertEquals(1, after.cost().get("cold_ember_powder"));      // never below 1
+        Assertions.assertEquals(8, after.baseCost().get("cracked_iron_piece"));
+        // other grades and lineages keep the full price
+        Assertions.assertEquals(0.0, weaponPurchaseService.preview(u, "jade_rare_01").discount());
+
+        // the purchase pays the lowered cost
+        PlayerSaveData save = playerSaveService.getOrCreate(u);
+        playerSaveService.upsert(save
+                .withMaterials(java.util.Map.of("gold", 0L, "cracked_iron_piece", 7L, "cold_ember_powder", 1L))
+                .withProgress(java.util.List.of("jade_normal_01", "jade_normal_05"), save.discoveredWeaponIds(), save.highestReachedWeaponId()));
+        var bought = weaponPurchaseService.purchase(u, "jade_normal_05");
+        Assertions.assertEquals(7, bought.cost().get("cracked_iron_piece"));
+        Assertions.assertEquals(0L, bought.remainingMaterials().getOrDefault("cracked_iron_piece", 0L));
     }
 
     @Test

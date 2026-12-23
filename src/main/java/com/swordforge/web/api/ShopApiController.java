@@ -29,7 +29,14 @@ public class ShopApiController {
     }
 
     @GetMapping("/preview/{weaponId}")
-    public ApiResponse<WeaponPurchaseService.PurchasePreview> preview(@PathVariable String weaponId) {
+    public ApiResponse<WeaponPurchaseService.PurchasePreview> preview(
+            @PathVariable String weaponId,
+            @RequestParam(required = false) String userId
+    ) {
+        if (userId != null && !userId.isBlank()) {
+            requestUserGuard.requireSelfOrAdmin(userId);
+            return ApiResponse.ok(weaponPurchaseService.preview(userId, weaponId));
+        }
         return ApiResponse.ok(weaponPurchaseService.preview(weaponId));
     }
 
