@@ -85,6 +85,7 @@ class HuntingGroundTests {
         stateRepository.save(withLastClaim(u, 12 * 3600));
         IdleIncomeService.IdleClaimResult claim = idleIncomeService.claim(u);
         Assertions.assertEquals(8 * 3600, claim.strikes());
+        Assertions.assertEquals(8 * 3600L, claim.maxOfflineSeconds());
         // 봉인석: 일반 5 meets region 1's recommended attack, so one break per 10 minutes → 48 chests
         Assertions.assertEquals(48, claim.stoneBreaks());
         Assertions.assertEquals(240L, claim.chestMaterials().get("cracked_iron_piece"));     // 5 per chest

@@ -131,6 +131,8 @@ class RaidTests {
         Assertions.assertEquals(1, sweep.entriesLeft());
         raidService.start(u, "stonehead");
         Assertions.assertThrows(IllegalArgumentException.class, () -> raidService.start(u, "stonehead"));
+        // 03:00 UTC is 12:00 KST: the entries come back 17 hours later
+        Assertions.assertEquals(17 * 3600L - 31, raidService.status(u).entriesResetInSeconds());
         // a new day at 05:00 KST
         clock.set(Instant.parse("2026-12-01T20:00:00Z"));
         Assertions.assertEquals(3, raidService.entriesLeft(u));

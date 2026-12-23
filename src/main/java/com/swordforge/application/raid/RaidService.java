@@ -129,7 +129,9 @@ public class RaidService {
                     record.getBestChests(), boss.id().equals(weekly), (long) Math.floor(perPhase[0]),
                     phaseCandidates(boss, save, codexBonus)));
         }
-        return new RaidStatus(bosses, entriesLeft(userId), catalog.dailyEntries(), weekly);
+        Instant now = clock.instant();
+        long resetIn = Duration.between(now, GameDay.start(now).plus(Duration.ofDays(1))).toSeconds();
+        return new RaidStatus(bosses, entriesLeft(userId), catalog.dailyEntries(), weekly, resetIn);
     }
 
     /** Highest stage cleared of a boss (hunting grounds open on stage 1 of their region's boss). */
@@ -555,7 +557,9 @@ public class RaidService {
                              int bestChests, boolean weekly, long hitDamage, List<List<PhaseSword>> phaseCandidates) {
     }
 
-    public record RaidStatus(List<BossStatus> bosses, int entriesLeft, int dailyEntries, String weeklyBoss) {
+    /** entriesResetInSeconds: seconds until the daily entries come back (05:00 KST). */
+    public record RaidStatus(List<BossStatus> bosses, int entriesLeft, int dailyEntries, String weeklyBoss,
+                             long entriesResetInSeconds) {
     }
 
     public record Start(String sessionId, String bossId, int startStage, long stageHp, List<Long> stageHps, long battleMs,

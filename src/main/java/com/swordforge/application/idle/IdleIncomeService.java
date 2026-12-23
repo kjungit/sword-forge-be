@@ -221,7 +221,8 @@ public class IdleIncomeService {
                 stoneRate * 100.0 / huntingGroundService.catalog().stoneBreakSeconds(),
                 intruders,
                 intruderEnemyId,
-                intruderMaterials
+                intruderMaterials,
+                huntingGroundService.maxOfflineSeconds()
         );
     }
 
@@ -302,7 +303,9 @@ public class IdleIncomeService {
             // 침입자: how many slipped out and were felled in this claim, one of them to show, their materials
             long intruders,
             String intruderEnemyId,
-            long intruderMaterials
+            long intruderMaterials,
+            // idle income stops growing this many seconds after a claim (for the client's "full" reminder)
+            long maxOfflineSeconds
     ) {
     }
 }
