@@ -1,0 +1,10 @@
+.git
+.gradle
+.local
+.docs
+build
+outputs
+data
+*.log
+.env
+.env.*

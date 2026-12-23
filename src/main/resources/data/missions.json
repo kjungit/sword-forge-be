@@ -1,0 +1,163 @@
+{
+  "_comment": "plan/00 미션·출석 (draft). Progress counts existing records in the period (daily from 05:00 KST, weekly from Monday 05:00 KST). Gold = equipped sword's enhance cost x goldCostMultiplier.",
+  "daily": [
+    {
+      "id": "daily_enhance",
+      "titleKo": "강화 5번 시도",
+      "source": "enhance_attempts",
+      "target": 5,
+      "reward": {
+        "goldCostMultiplier": 2,
+        "items": {}
+      }
+    },
+    {
+      "id": "daily_raid",
+      "titleKo": "레이드 1번 도전",
+      "source": "raid_battles",
+      "target": 1,
+      "reward": {
+        "goldCostMultiplier": 0,
+        "items": {
+          "refine_scroll_normal": 2
+        }
+      }
+    },
+    {
+      "id": "daily_minigame",
+      "titleKo": "수련 1번",
+      "source": "minigame_plays",
+      "target": 1,
+      "reward": {
+        "goldCostMultiplier": 0,
+        "items": {
+          "basic_protection_ticket": 1
+        }
+      }
+    },
+    {
+      "id": "daily_idle",
+      "titleKo": "방치 보상 3번 받기",
+      "source": "idle_claims",
+      "target": 3,
+      "reward": {
+        "goldCostMultiplier": 0,
+        "items": {
+          "enhance_rate_boost_5": 1
+        }
+      }
+    },
+    {
+      "id": "daily_option",
+      "titleKo": "옵션 강화 1번",
+      "source": "option_refines",
+      "target": 1,
+      "reward": {
+        "goldCostMultiplier": 1,
+        "items": {}
+      }
+    }
+  ],
+  "dailyAll": {
+    "goldCostMultiplier": 0,
+    "items": {
+      "reroll_scroll": 1
+    }
+  },
+  "weekly": [
+    {
+      "id": "weekly_enhance",
+      "titleKo": "강화 50번 시도",
+      "source": "enhance_attempts",
+      "target": 50,
+      "reward": {
+        "goldCostMultiplier": 20,
+        "items": {}
+      }
+    },
+    {
+      "id": "weekly_raid",
+      "titleKo": "레이드 10번 도전",
+      "source": "raid_battles",
+      "target": 10,
+      "reward": {
+        "goldCostMultiplier": 0,
+        "items": {
+          "soul_keeper_charm": 1
+        }
+      }
+    },
+    {
+      "id": "weekly_minigame",
+      "titleKo": "수련 10번",
+      "source": "minigame_plays",
+      "target": 10,
+      "reward": {
+        "goldCostMultiplier": 0,
+        "items": {
+          "option_lock_seal": 1
+        }
+      }
+    },
+    {
+      "id": "weekly_option",
+      "titleKo": "옵션 강화 10번",
+      "source": "option_refines",
+      "target": 10,
+      "reward": {
+        "goldCostMultiplier": 0,
+        "items": {
+          "essence_graft_scroll": 1
+        }
+      }
+    }
+  ],
+  "weeklyAll": {
+    "goldCostMultiplier": 0,
+    "items": {
+      "middle_protection_ticket": 1
+    }
+  },
+  "attendance": [
+    {
+      "goldCostMultiplier": 2,
+      "items": {}
+    },
+    {
+      "goldCostMultiplier": 0,
+      "items": {
+        "refine_scroll_normal": 3
+      }
+    },
+    {
+      "goldCostMultiplier": 0,
+      "items": {
+        "basic_protection_ticket": 2
+      }
+    },
+    {
+      "goldCostMultiplier": 0,
+      "items": {
+        "enhance_rate_boost_5": 1
+      }
+    },
+    {
+      "goldCostMultiplier": 0,
+      "items": {
+        "reroll_scroll": 1
+      }
+    },
+    {
+      "goldCostMultiplier": 0,
+      "items": {
+        "option_lock_seal": 1
+      }
+    },
+    {
+      "goldCostMultiplier": 10,
+      "items": {
+        "soul_keeper_charm": 1
+      }
+    }
+  ]
+}

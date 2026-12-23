@@ -1,0 +1,37 @@
+# Production profile (SPRING_PROFILES_ACTIVE=prod). HTTPS ends at the reverse proxy (deploy/Caddyfile);
+# the app trusts its X-Forwarded-* headers. Every secret comes from the environment (deploy/.env.prod.example).
+server:
+  forward-headers-strategy: framework
+  shutdown: graceful
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  docker:
+    compose:
+      enabled: false
+
+app:
+  security:
+    enabled: true
+  auth:
+    # refuse to start without APP_AUTH_TOKEN_SECRET (tokens must survive restarts and match across servers)
+    require-secret: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

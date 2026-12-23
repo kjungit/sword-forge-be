@@ -1,0 +1,68 @@
+{
+  "_comment": "plan/02 형태 등급 (draft). chances per grade sum to 1; pity counts rolls without the form since the last one.",
+  "forms": [
+    {
+      "id": "base",
+      "nameKo": "평범형",
+      "optionRangeBonus": 0.0,
+      "extraOptionLines": 0,
+      "raidAttackPercent": 0,
+      "destroyReduction": 0.0,
+      "dismantleMultiplier": 1.0
+    },
+    {
+      "id": "refined",
+      "nameKo": "정련형",
+      "optionRangeBonus": 0.2,
+      "extraOptionLines": 0,
+      "raidAttackPercent": 3,
+      "destroyReduction": 0.0,
+      "dismantleMultiplier": 1.2
+    },
+    {
+      "id": "grand",
+      "nameKo": "명품형",
+      "optionRangeBonus": 0.0,
+      "extraOptionLines": 1,
+      "raidAttackPercent": 6,
+      "destroyReduction": 0.0,
+      "dismantleMultiplier": 1.5
+    },
+    {
+      "id": "relic",
+      "nameKo": "유물형",
+      "optionRangeBonus": 0.0,
+      "extraOptionLines": 1,
+      "raidAttackPercent": 10,
+      "destroyReduction": 0.02,
+      "dismantleMultiplier": 2.0
+    }
+  ],
+  "chances": {
+    "normal": {
+      "base": 0.85,
+      "refined": 0.15
+    },
+    "rare": {
+      "base": 0.72,
+      "refined": 0.22,
+      "grand": 0.06
+    },
+    "epic": {
+      "base": 0.7,
+      "refined": 0.2,
+      "grand": 0.08,
+      "relic": 0.02
+    },
+    "legendary": {
+      "base": 0.7,
+      "refined": 0.2,
+      "grand": 0.08,
+      "relic": 0.02
+    }
+  },
+  "pity": {
+    "grandMisses": 20,
+    "relicMisses": 40
+  }
+}

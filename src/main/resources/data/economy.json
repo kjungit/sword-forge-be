@@ -1,0 +1,9 @@
+{
+  "_comment": "Gold income pace (2026-12-11 balance). secondsPerEnhanceAnchors: target seconds of idle (region 1) to earn one enhance of that slot; slots between anchors are geometric interpolation; slots before the first anchor keep the plan/08 pace. Gold scale of a slot = min(1, enhance cost / (attack x target seconds)). Every gold income — idle, minigames, missions, attendance, raid chests, codex cells — is multiplied by the scale of the slot it is tied to (the equipped sword, or the raid boss's reference sword). Enhance costs and attack power stay as plan/08.",
+  "secondsPerEnhanceAnchors": {
+    "rare_01": 110,
+    "epic_01": 7200,
+    "legendary_01": 43200,
+    "legendary_04": 259200
+  }
+}
